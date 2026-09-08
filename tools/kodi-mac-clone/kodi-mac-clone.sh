@@ -1,0 +1,742 @@
+#!/usr/bin/env bash
+#
+# kodi-mac-clone - spravi na Macu rovnake Kodi ako mas na Raspberry Pi.
+#
+# Spusta sa NA MACU. Cez SSH si vytiahne z Pi verziu Kodi, doplnky a
+# nastavenia, nainstaluje rovnaku verziu Kodi na Mac a prenesie profil.
+#
+# Pouzitie:
+#   ./kodi-mac-clone.sh setup-ssh   # jednorazovo: skopiruje SSH kluc na Pi
+#   ./kodi-mac-clone.sh info        # co je na Pi (verzia Kodi, skin, doplnky)
+#   ./kodi-mac-clone.sh creds       # prihlasovacie meno + heslo Stream Cinema
+#   ./kodi-mac-clone.sh install     # nainstaluje na Mac rovnaku verziu Kodi
+#   ./kodi-mac-clone.sh sync        # prenesie doplnky a nastavenia z Pi
+#   ./kodi-mac-clone.sh all         # info + install + sync
+#
+set -u
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib.sh
+. "$SCRIPT_DIR/lib.sh"
+
+WORK_DIR="${TMPDIR:-/tmp}/kodi-mac-clone.$$"
+cleanup() { rm -rf "$WORK_DIR"; }
+trap cleanup EXIT INT TERM
+mkdir -p "$WORK_DIR"
+
+# ============================================================ setup-ssh =====
+
+cmd_setup_ssh() {
+	if [ -z "$PI_HOST" ]; then
+		printf 'Adresa Raspberry Pi (napr. 192.168.1.50 alebo libreelec.local): '
+		read -r PI_HOST
+		[ -n "$PI_HOST" ] || die "Bez adresy to nepojde."
+	fi
+
+	if [ ! -f "$HOME/.ssh/id_ed25519.pub" ] && [ ! -f "$HOME/.ssh/id_rsa.pub" ]; then
+		say "Vytvaram SSH kluc..."
+		ssh-keygen -t ed25519 -N '' -f "$HOME/.ssh/id_ed25519" || die "ssh-keygen zlyhal."
+	fi
+
+	say "Kopirujem kluc na $PI_USER@$PI_HOST (heslo LibreELEC je standardne 'libreelec')..."
+	if command -v ssh-copy-id >/dev/null 2>&1; then
+		ssh-copy-id -p "$PI_PORT" "$PI_USER@$PI_HOST" || die "ssh-copy-id zlyhal."
+	else
+		_key="$HOME/.ssh/id_ed25519.pub"
+		[ -f "$_key" ] || _key="$HOME/.ssh/id_rsa.pub"
+		# shellcheck disable=SC2046
+		ssh $(ssh_opts) "$PI_USER@$PI_HOST" \
+			'mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys' \
+			< "$_key" || die "Nepodarilo sa nahrat kluc."
+	fi
+
+	if pi_reachable; then
+		ok "Hotovo. Odteraz staci:  export PI_HOST=$PI_HOST"
+		echo
+		dim "Tip: pridaj si to natrvalo do ~/.zshrc:"
+		dim "  echo 'export PI_HOST=$PI_HOST' >> ~/.zshrc"
+	else
+		die "Kluc sa nahral, ale prihlasenie stale nejde."
+	fi
+}
+
+# ================================================================= info =====
+
+PI_KODI_VERSION=''      # napr. 21.2
+PI_KODI_MAJOR=''        # napr. 21
+PI_OS_NAME=''
+
+detect_pi_kodi_version() {
+	[ -n "$PI_KODI_VERSION" ] && return 0
+
+	# 1) hlavicka v kodi.log: "Starting Kodi (21.2 (21.2.0) Git:...)"
+	PI_KODI_VERSION=$(pi_ssh_quiet "head -n 60 $PI_KODI_HOME/temp/kodi.log 2>/dev/null" \
+		| sed -n 's/.*Starting Kodi (\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1 | tr -d '\r')
+
+	# 2) starsi log
+	if [ -z "$PI_KODI_VERSION" ]; then
+		PI_KODI_VERSION=$(pi_ssh_quiet "head -n 60 $PI_KODI_HOME/temp/kodi.old.log 2>/dev/null" \
+			| sed -n 's/.*Starting Kodi (\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1 | tr -d '\r')
+	fi
+
+	# 3) odvod z verzie LibreELEC (LE 10 -> Kodi 19, 11 -> 20, 12 -> 21, 13 -> 22)
+	if [ -z "$PI_KODI_VERSION" ]; then
+		_le=$(pi_ssh_quiet 'sed -n "s/^VERSION_ID=\"\{0,1\}\([0-9][0-9]*\).*/\1/p" /etc/os-release' | head -n 1 | tr -d '\r')
+		case "$_le" in
+			10) PI_KODI_VERSION='19' ;;
+			11) PI_KODI_VERSION='20' ;;
+			12) PI_KODI_VERSION='21' ;;
+			13) PI_KODI_VERSION='22' ;;
+		esac
+		[ -n "$PI_KODI_VERSION" ] && warn "Verzia Kodi odhadnuta z LibreELEC $_le."
+	fi
+
+	[ -n "$PI_KODI_VERSION" ] || return 1
+	PI_KODI_MAJOR="${PI_KODI_VERSION%%.*}"
+	return 0
+}
+
+kodi_codename() {
+	case "$1" in
+		18) echo 'Leia' ;;
+		19) echo 'Matrix' ;;
+		20) echo 'Nexus' ;;
+		21) echo 'Omega' ;;
+		22) echo 'Piers' ;;
+		*)  echo '' ;;
+	esac
+}
+
+pi_active_skin() {
+	pi_ssh_quiet "cat $PI_KODI_HOME/userdata/guisettings.xml 2>/dev/null" \
+		| run_py "$PY_READ_SETTING" 'lookandfeel.skin' 2>/dev/null \
+		| awk -F'\t' '{print $2}'
+}
+
+cmd_info() {
+	require_pi
+
+	PI_OS_NAME=$(pi_ssh_quiet 'sed -n "s/^PRETTY_NAME=\"\{0,1\}\([^\"]*\)\"\{0,1\}/\1/p" /etc/os-release' | head -n 1 | tr -d '\r')
+
+	say "Raspberry Pi ($PI_HOST)"
+	[ -n "$PI_OS_NAME" ] && echo "  System      : $PI_OS_NAME"
+	echo "  Model       : $(pi_ssh_quiet 'cat /proc/device-tree/model 2>/dev/null | tr -d "\000"')"
+
+	if detect_pi_kodi_version; then
+		echo "  Kodi        : $PI_KODI_VERSION $(kodi_codename "$PI_KODI_MAJOR")"
+	else
+		warn "Verziu Kodi sa nepodarilo zistit."
+	fi
+
+	_skin=$(pi_active_skin)
+	[ -n "$_skin" ] && echo "  Skin        : $_skin"
+
+	if pi_kodi_running; then
+		echo "  Stav        : ${C_GRN}Kodi bezi${C_OFF}"
+	else
+		echo "  Stav        : ${C_DIM}Kodi vypnute${C_OFF}"
+	fi
+
+	echo
+	say "Doplnky na Pi (uzivatelske, mimo systemovych)"
+	pi_ssh_quiet "ls -1 $PI_KODI_HOME/addons 2>/dev/null" | tr -d '\r' \
+		| grep -v '^packages$' | grep -v '^temp$' | sed 's/^/  /'
+
+	echo
+	say "Doplnky s vlastnymi nastaveniami (addon_data)"
+	pi_ssh_quiet "ls -1 $PI_KODI_HOME/userdata/addon_data 2>/dev/null" | tr -d '\r' | sed 's/^/  /'
+}
+
+# ================================================================ creds =====
+
+# Iba prihlasovacie meno a heslo. Tokeny (kraska.token, ws_token,
+# system.auth_token, kra_token, trakt.*) a kontrolne sucty sa zamerne
+# nezobrazuju - pouzivatel ich nechcel.
+SC_USER_IDS='kraska.user kruser wsuser'
+SC_PASS_IDS='kraska.pass krpass wspass'
+
+cmd_creds() {
+	require_pi
+
+	_sc_settings="$PI_KODI_HOME/userdata/addon_data/$SC_ADDON_ID/settings.xml"
+
+	if ! pi_ssh_quiet "test -f $(sh_quote "$_sc_settings")"; then
+		err "Na Pi nenachadzam $_sc_settings"
+		echo
+		dim "Doplnky s nastaveniami, ktore tam su:"
+		pi_ssh_quiet "ls -1 $PI_KODI_HOME/userdata/addon_data 2>/dev/null" | tr -d '\r' | sed 's/^/  /'
+		exit 1
+	fi
+
+	# Kodi zapisuje nastavenia az pri ukonceni. Ak bezi, hodnoty na disku
+	# mozu byt stare - upozornime.
+	if pi_kodi_running; then
+		warn "Kodi na Pi prave bezi - settings.xml na disku moze byt starsi."
+		warn "Ak by heslo nesedelo, vypni Kodi na Pi (./kodi-switch.sh off) a spusti to znova."
+	fi
+
+	_dump="$WORK_DIR/sc.tsv"
+	# shellcheck disable=SC2086
+	read_settings "$_sc_settings" $SC_USER_IDS $SC_PASS_IDS > "$_dump" || die "Nepodarilo sa precitat nastavenia Stream Cinema."
+
+	# shellcheck disable=SC2086
+	_user=$(first_nonempty_setting "$_dump" $SC_USER_IDS || true)
+	# shellcheck disable=SC2086
+	_pass=$(first_nonempty_setting "$_dump" $SC_PASS_IDS || true)
+
+	echo
+	say "Stream Cinema - prihlasovacie udaje z Pi"
+	if [ -n "$_user" ]; then
+		printf '  Meno   : %s\n' "$_user"
+	else
+		printf '  Meno   : %s(nevyplnene)%s\n' "$C_YEL" "$C_OFF"
+	fi
+	if [ -n "$_pass" ]; then
+		printf '  Heslo  : %s\n' "$_pass"
+	else
+		printf '  Heslo  : %s(nevyplnene)%s\n' "$C_YEL" "$C_OFF"
+	fi
+	echo
+	dim "  (tokeny a session kluce sa zamerne nevypisuju)"
+
+	if [ -z "$_user" ] && [ -z "$_pass" ]; then
+		echo
+		warn "V settings.xml nie su ziadne prihlasovacie polia vyplnene."
+		warn "Skontroluj, ci sa Stream Cinema neprihlasuje cez iny doplnok."
+	fi
+}
+
+# ============================================================== install =====
+
+# Pozor na Rosettu: v x86_64 shelle na Apple Silicone hlasi `uname -m`
+# x86_64, takze by sme stiahli Intel build na M-cko.
+mac_arch() {
+	if [ "$(uname -m)" = 'arm64' ] \
+		|| [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = '1' ] \
+		|| [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = '1' ]; then
+		echo 'arm64'
+	elif [ "$(uname -m)" = 'x86_64' ]; then
+		echo 'x86_64'
+	else
+		echo ''
+	fi
+}
+
+mac_kodi_installed_version() {
+	[ -d "$MAC_KODI_APP" ] || return 1
+	/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+		"$MAC_KODI_APP/Contents/Info.plist" 2>/dev/null
+}
+
+cmd_install() {
+	[ "$(uname -s)" = 'Darwin' ] || die "Tento prikaz sa spusta na macOS."
+
+	_arch=$(mac_arch)
+	[ -n "$_arch" ] || die "Neznama architektura: $(uname -m)"
+
+	_want_major="${KODI_MAJOR:-}"
+	if [ -z "$_want_major" ]; then
+		require_pi
+		detect_pi_kodi_version || die "Neviem zistit verziu Kodi na Pi. Zadaj rucne: KODI_MAJOR=21 $0 install"
+		_want_major="$PI_KODI_MAJOR"
+	fi
+
+	_code=$(kodi_codename "$_want_major")
+	[ -n "$_code" ] || die "Neznama verzia Kodi: $_want_major"
+
+	say "Chcem Kodi $_want_major ($_code) pre $_arch"
+
+	if [ -d "$MAC_KODI_APP" ]; then
+		_have=$(mac_kodi_installed_version || echo '')
+		if [ "${_have%%.*}" = "$_want_major" ]; then
+			ok "Kodi $_have uz je nainstalovane - preskakujem instalaciu."
+			return 0
+		fi
+		warn "Nainstalovane je Kodi ${_have:-?}, chcem $_want_major."
+		confirm "Prepisat $MAC_KODI_APP?" || die "Zrusene."
+		mac_kodi_stop
+	fi
+
+	# POZOR: macOS buildy su na /releases/osx/, NIE na /releases/darwin/
+	# (tam su iOS/tvOS .deb balicky). Staršie vydania mirror presuva do old/.
+	_base="https://mirrors.kodi.tv/releases/osx/$_arch"
+	say "Hladam build na $_base ..."
+
+	_cands="$WORK_DIR/cands.txt"
+	: > "$_cands"
+	for _sub in '' 'old/'; do
+		_idx="$WORK_DIR/index-${_sub%/}.html"
+		if curl -fsSL --retry 2 "$_base/$_sub" -o "$_idx" 2>/dev/null; then
+			tr -c 'A-Za-z0-9._-' '\n' < "$_idx" \
+				| grep -oE "kodi-${_want_major}\.[0-9]+(\.[0-9]+)?-${_code}-${_arch}\.dmg" \
+				| sed "s|^|$_sub|" >> "$_cands"
+		fi
+	done
+
+	# najvyssia verzia (radime podla mena suboru bez adresara)
+	_file=$(sed 's|.*/||' "$_cands" | sort -V -u | tail -n 1)
+
+	if [ -z "$_file" ]; then
+		err "Na $_base/ som nenasiel stabilne DMG pre Kodi $_want_major ($_code)."
+		if [ "$_want_major" -ge 22 ] 2>/dev/null; then
+			warn "Kodi $_want_major este nema stabilne vydanie (je len beta v /snapshots/)."
+			warn "Skus nizsiu verziu:  KODI_MAJOR=21 $0 install"
+		fi
+		exit 1
+	fi
+
+	# najdi, v ktorom adresari subor je
+	_path=$(grep -E "(^|/)$(printf '%s' "$_file" | sed 's/\./\\./g')$" "$_cands" | head -n 1)
+	[ -n "$_path" ] || _path="$_file"
+
+	say "Stahujem $_path"
+	_dmg="$WORK_DIR/$_file"
+	curl -fL --retry 3 --retry-delay 2 --progress-bar "$_base/$_path" -o "$_dmg" \
+		|| die "Stahovanie zlyhalo."
+
+	say "Pripajam obraz..."
+	_mnt="$WORK_DIR/mnt"
+	mkdir -p "$_mnt"
+	# 'qn' odklikne pripadnu licenciu, aby hdiutil necakal donekonecna
+	if ! printf 'qn\n' | hdiutil attach -quiet -nobrowse -readonly -noverify \
+			-noautoopen -mountpoint "$_mnt" "$_dmg"; then
+		die "hdiutil attach zlyhal."
+	fi
+	_detach() { hdiutil detach -quiet "$_mnt" 2>/dev/null || hdiutil detach -force "$_mnt" >/dev/null 2>&1 || true; }
+
+	_src=$(find "$_mnt" -maxdepth 1 -name '*.app' -print 2>/dev/null | head -n 1)
+	if [ -z "$_src" ]; then
+		_detach
+		die "V DMG nie je .app."
+	fi
+
+	say "Kopirujem do $(dirname "$MAC_KODI_APP") ..."
+	# ditto --noqtn: kopia vobec nedostane priznak karanteny,
+	# takze ju Gatekeeper nezablokuje pri prvom spusteni.
+	_sudo=''
+	if [ ! -w "$(dirname "$MAC_KODI_APP")" ]; then
+		warn "Do $(dirname "$MAC_KODI_APP") nemam pravo zapisu - pouzijem sudo."
+		_sudo='sudo'
+	fi
+	$_sudo rm -rf "$MAC_KODI_APP"
+	if ! $_sudo ditto --noqtn "$_src" "$MAC_KODI_APP"; then
+		_detach
+		die "Kopirovanie zlyhalo."
+	fi
+	_detach
+
+	# istota, keby ditto priznak predsa preniesol
+	$_sudo xattr -r -d com.apple.quarantine "$MAC_KODI_APP" 2>/dev/null || true
+
+	ok "Nainstalovane: Kodi $(mac_kodi_installed_version || echo "$_want_major")"
+}
+
+# ================================================================= sync =====
+
+# Doplnky, ktore sa NEPRENASAJU: su skompilovane pre ARM Linux alebo su
+# specificke pre LibreELEC. macOS build Kodi si vlastne verzie prinasa sam.
+SKIP_ADDON_PATTERNS='
+^packages$
+^temp$
+^os\.
+^virtual\.
+^driver\.
+^peripheral\.
+^inputstream\.
+^imagedecoder\.
+^audiodecoder\.
+^audioencoder\.
+^visualization\.
+^screensaver\.
+^pvr\.
+^game\.
+^vfs\.
+^service\.libreelec\.
+^repository\.libreelec\.
+^service\.system\.
+'
+
+# Roztriedi doplnky na Pi na "take" / "skip". Bezi NA PI, lebo cita jeho
+# adresar s doplnkami. Rovnaku logiku ako Kodi: <platform> v addon.xml
+# rozhoduje, ci doplnok na danej platforme vobec nabehne. Kodi doplnok s
+# nesediacou platformou ticho zahodi - nikde sa neukaze a nic nenapise.
+PY_CLASSIFY_ADDONS='
+import os, re, sys
+import xml.etree.ElementTree as ET
+
+root_dir, arch, skip_re = sys.argv[1], sys.argv[2], sys.argv[3]
+skip_rx = re.compile(skip_re) if skip_re else None
+
+# tokeny, ktore macOS build Kodi akceptuje (podla PlatformSupportsAddon)
+OK = {"all", "osx"}
+if arch == "arm64":
+    OK |= {"osxarm64", "osx-arm64"}
+else:
+    OK |= {"osx64", "osx-x86_64"}
+
+BIN_EXT = (".so", ".dylib", ".dll", ".pyd")
+
+def has_binary(path):
+    for base, dirs, files in os.walk(path):
+        if base[len(path):].count(os.sep) > 3:
+            dirs[:] = []
+            continue
+        for f in files:
+            low = f.lower()
+            if low.endswith(BIN_EXT) or ".so." in low:
+                return True
+    return False
+
+def platforms(addon_xml):
+    try:
+        tree = ET.parse(addon_xml)
+    except Exception:
+        return None
+    for el in tree.getroot().iter("platform"):
+        text = (el.text or "").strip()
+        if not text:
+            return []
+        return [t for t in re.split(r"[\s,]+", text.lower()) if t]
+    return []
+
+try:
+    names = sorted(os.listdir(root_dir))
+except Exception as e:
+    sys.stderr.write("adresar s doplnkami sa neda precitat: %s\n" % e)
+    sys.exit(2)
+
+for name in names:
+    path = os.path.join(root_dir, name)
+    if not os.path.isdir(path):
+        continue
+    if skip_rx and skip_rx.search(name):
+        print("%s\tskip\tsystemovy alebo binarny typ" % name)
+        continue
+    axml = os.path.join(path, "addon.xml")
+    if not os.path.isfile(axml):
+        print("%s\tskip\tbez addon.xml" % name)
+        continue
+    plats = platforms(axml)
+    if plats is None:
+        print("%s\tskip\tchybne addon.xml" % name)
+        continue
+    if plats and not (set(plats) & OK):
+        print("%s\tskip\tplatforma %s" % (name, "/".join(plats)))
+        continue
+    if has_binary(path):
+        print("%s\tskip\tobsahuje skompilovane subory" % name)
+        continue
+    print("%s\ttake\t" % name)
+'
+
+# Subory z userdata, ktore su prenositelne 1:1.
+PORTABLE_USERDATA='
+sources.xml
+mediasources.xml
+favourites.xml
+RssFeeds.xml
+profiles.xml
+advancedsettings.xml
+'
+
+cmd_sync() {
+	[ "$(uname -s)" = 'Darwin' ] || die "Tento prikaz sa spusta na macOS."
+	require_pi
+
+	[ -d "$MAC_KODI_APP" ] || die "Najprv nainstaluj Kodi: $0 install"
+
+	# Kodi musi byt vypnute na oboch stranach:
+	# - na Pi aby doflushlo settings.xml na disk
+	# - na Macu aby sme mu nepisali pod rukami do profilu
+	mac_kodi_stop
+	_pi_was_running=0
+	if pi_kodi_running; then
+		_pi_was_running=1
+		pi_kodi_stop
+	fi
+
+	if [ ! -d "$MAC_KODI_HOME" ]; then
+		warn "Profil Kodi na Macu este neexistuje."
+		say "Spustam Kodi raz, aby si ho vytvorilo (zavri ho, ked nabehne)..."
+		open -a "$MAC_KODI_APP"
+		_n=0
+		while [ ! -d "$MAC_KODI_HOME/userdata" ]; do
+			_n=$((_n + 1))
+			[ "$_n" -gt 60 ] && die "Profil sa nevytvoril. Spusti Kodi rucne, zavri ho a skus znova."
+			sleep 1
+		done
+		sleep 3
+		mac_kodi_stop
+	fi
+
+	# Zaloha
+	_stamp=$(date +%Y%m%d-%H%M%S)
+	_backup="${MAC_KODI_HOME}.zaloha-$_stamp"
+	say "Zalohujem doterajsi profil do:"
+	dim "  $_backup"
+	cp -R "$MAC_KODI_HOME" "$_backup" || die "Zaloha zlyhala."
+	ok "Zaloha hotova."
+
+	mkdir -p "$MAC_KODI_HOME/userdata/addon_data" "$MAC_KODI_HOME/addons"
+
+	# ---------------------------------------------------------- doplnky ----
+	say "Zistujem, ktore doplnky sa daju preniest..."
+
+	_class="$WORK_DIR/addons-class.tsv"
+	_skip_re=$(printf '%s' "$SKIP_ADDON_PATTERNS" | grep -v '^$' | paste -sd'|' -)
+
+	if pi_has_python3; then
+		pi_run_py "$PY_CLASSIFY_ADDONS" "$PI_KODI_HOME/addons" "$(mac_arch)" "$_skip_re" \
+			< /dev/null > "$_class" || die "Nepodarilo sa pozriet doplnky na Pi."
+	else
+		warn "Na Pi nie je python3 - triedim doplnky len podla nazvu a pritomnosti .so"
+		pi_ssh_quiet "cd $(sh_quote "$PI_KODI_HOME/addons") && for d in */; do
+			n=\${d%/}
+			if find \"\$d\" -maxdepth 3 \\( -name '*.so' -o -name '*.so.*' -o -name '*.dylib' \\) 2>/dev/null | head -n 1 | grep -q .; then
+				printf '%s\tskip\tobsahuje skompilovane subory\n' \"\$n\"
+			else
+				printf '%s\ttake\t\n' \"\$n\"
+			fi
+		done" | tr -d '\r' | awk -F'\t' -v re="$_skip_re" \
+			'$1 ~ re {printf "%s\tskip\tsystemovy alebo binarny typ\n", $1; next} {print}' > "$_class"
+	fi
+
+	_take="$WORK_DIR/addons-take.txt"
+	awk -F'\t' '$2=="take" {print $1}' "$_class" > "$_take"
+
+	awk -F'\t' '$2=="skip" {printf "  preskakujem (%s): %s\n", $3, $1}' "$_class" \
+		| while IFS= read -r _l; do dim "$_l"; done
+
+	_count=$(wc -l < "$_take" | tr -d ' ')
+	say "Prenasam $_count doplnkov..."
+
+	while IFS= read -r _a; do
+		[ -n "$_a" ] || continue
+		printf '  %s\n' "$_a"
+		rm -rf "$MAC_KODI_HOME/addons/$_a"
+		pi_scp -r "$PI_USER@$PI_HOST:$PI_KODI_HOME/addons/$_a" "$MAC_KODI_HOME/addons/" \
+			|| warn "  nepodarilo sa preniest $_a"
+	done < "$_take"
+
+	# ------------------------------------------------------- addon_data ----
+	say "Prenasam nastavenia doplnkov (addon_data) vratane prihlasenia..."
+	pi_scp -r "$PI_USER@$PI_HOST:$PI_KODI_HOME/userdata/addon_data/." \
+		"$MAC_KODI_HOME/userdata/addon_data/" \
+		|| warn "addon_data sa nepodarilo preniest cele."
+
+	# --------------------------------------------------- ostatne subory ----
+	say "Prenasam zdroje, oblubene a databazu kniznice..."
+	for _f in $PORTABLE_USERDATA; do
+		if pi_ssh_quiet "test -f $PI_KODI_HOME/userdata/$_f"; then
+			pi_scp "$PI_USER@$PI_HOST:$PI_KODI_HOME/userdata/$_f" \
+				"$MAC_KODI_HOME/userdata/$_f" && printf '  %s\n' "$_f"
+		fi
+	done
+
+	if pi_ssh_quiet "test -d $PI_KODI_HOME/userdata/keymaps"; then
+		pi_scp -r "$PI_USER@$PI_HOST:$PI_KODI_HOME/userdata/keymaps" \
+			"$MAC_KODI_HOME/userdata/" && printf '  keymaps/\n'
+	fi
+
+	# Kniznica (videnost, watched status) je prenositelna. Textures a Addons
+	# databazu zamerne neberieme - patria k inej sade doplnkov a inej platforme.
+	mkdir -p "$MAC_KODI_HOME/userdata/Database"
+	for _db in $(pi_ssh_quiet "ls -1 $PI_KODI_HOME/userdata/Database 2>/dev/null" | tr -d '\r' | grep -E '^My(Videos|Music)[0-9]+\.db$'); do
+		pi_scp "$PI_USER@$PI_HOST:$PI_KODI_HOME/userdata/Database/$_db" \
+			"$MAC_KODI_HOME/userdata/Database/$_db" && printf '  Database/%s\n' "$_db"
+	done
+
+	# ------------------------------------------------------ guisettings ----
+	sync_guisettings
+
+	echo
+	ok "Profil prenesenny. Zaloha povodneho: $_backup"
+
+	if [ "$_pi_was_running" = '1' ]; then
+		echo
+		warn "Kodi na Pi som nechal vypnute zamerne - nesmu bezat obe naraz."
+		dim "  Zapnut Mac:  ./kodi-switch.sh mac"
+		dim "  Zapnut Pi :  ./kodi-switch.sh pi"
+	fi
+}
+
+# guisettings.xml sa neprenasa cely - obsahuje nastavenia zvukovej karty,
+# rozlisenia a hardveroveho dekodovania z Raspberry, ktore by na Macu robili
+# problemy. Prenesieme len to, co robi Kodi "rovnake na pohlad".
+PY_MERGE_GUI='
+import sys, xml.etree.ElementTree as ET
+
+TAKE_PREFIXES = (
+    "lookandfeel.",        # skin, tema, farby, font, zoom
+    "subtitles.",          # vzhlad a jazyk titulkov
+    "filelists.",
+    "myvideos.",
+    "videolibrary.",
+    "musiclibrary.",
+    "slideshow.",
+    "weather.",
+)
+TAKE_EXACT = (
+    "locale.language",
+    "locale.charset",
+    "locale.audiolanguage",
+    "locale.subtitlelanguage",
+    "locale.country",
+    "general.addonupdates",
+    "general.addonnotifications",
+    "general.addonforeignfilter",
+    "general.addonbrokenfilter",
+)
+
+def wanted(sid):
+    if sid in TAKE_EXACT:
+        return True
+    return any(sid.startswith(p) for p in TAKE_PREFIXES)
+
+def value_of(el):
+    v = el.get("value")
+    return el.text if v is None else v
+
+def set_value(el, val, use_attr):
+    if use_attr:
+        el.set("value", val if val is not None else "")
+        el.text = None
+    else:
+        el.text = val
+
+pi_path = sys.argv[1]
+pi_root = ET.parse(pi_path).getroot()
+mac_root = ET.fromstring(sys.stdin.buffer.read())
+
+# zisti, ktory zapis pouziva Mac subor (Kodi 19+ pouziva text, starsie atribut)
+uses_attr = False
+for el in mac_root.iter("setting"):
+    if el.get("value") is not None:
+        uses_attr = True
+        break
+
+by_id = {}
+for el in mac_root.iter("setting"):
+    sid = el.get("id")
+    if sid:
+        by_id[sid] = el
+
+# rodic pre nove polozky
+parent = mac_root
+changed = 0
+for el in pi_root.iter("setting"):
+    sid = el.get("id")
+    if not sid or not wanted(sid):
+        continue
+    val = value_of(el)
+    if val is None:
+        continue
+    target = by_id.get(sid)
+    if target is None:
+        target = ET.SubElement(parent, "setting", {"id": sid})
+        by_id[sid] = target
+    if value_of(target) != val:
+        changed += 1
+    set_value(target, val, uses_attr)
+    # Kodi berie hodnotu s default="true" ako "nezmenene" a vie ju prepisat
+    # svojim vlastnym defaultom. Ked hodnotu nastavujeme, atribut zahodime.
+    if "default" in target.attrib:
+        del target.attrib["default"]
+    for k, v in el.attrib.items():
+        if k not in ("id", "value", "default"):
+            target.set(k, v)
+
+sys.stderr.write("prenesenych nastaveni vzhladu: %d\n" % changed)
+sys.stdout.buffer.write(ET.tostring(mac_root, encoding="utf-8", xml_declaration=True))
+'
+
+sync_guisettings() {
+	say "Prenasam vzhlad (skin, jazyk, titulky)..."
+
+	_mac_gui="$MAC_KODI_HOME/userdata/guisettings.xml"
+	if [ ! -f "$_mac_gui" ]; then
+		warn "Na Macu nie je guisettings.xml - skin sa nastavi rucne."
+		return 0
+	fi
+	if ! pi_ssh_quiet "test -f $PI_KODI_HOME/userdata/guisettings.xml"; then
+		warn "Na Pi nie je guisettings.xml - preskakujem."
+		return 0
+	fi
+
+	detect_python
+	_out="$WORK_DIR/guisettings.merged.xml"
+
+	if [ "$PY_MODE" = 'remote' ]; then
+		_cmd="python3 -c $(sh_quote "$PY_MERGE_GUI") $(sh_quote "$PI_KODI_HOME/userdata/guisettings.xml")"
+		if ! pi_ssh_stdin "$_cmd" < "$_mac_gui" > "$_out"; then
+			warn "Zlucenie guisettings.xml zlyhalo - vzhlad nastav rucne."
+			return 0
+		fi
+	else
+		_pi_gui="$WORK_DIR/guisettings.pi.xml"
+		pi_ssh_quiet "cat $PI_KODI_HOME/userdata/guisettings.xml" > "$_pi_gui" || {
+			warn "guisettings.xml sa neda stiahnut."; return 0; }
+		if ! python3 -c "$PY_MERGE_GUI" "$_pi_gui" < "$_mac_gui" > "$_out"; then
+			warn "Zlucenie guisettings.xml zlyhalo - vzhlad nastav rucne."
+			return 0
+		fi
+	fi
+
+	if [ -s "$_out" ]; then
+		cp "$_out" "$_mac_gui"
+		ok "Vzhlad prenesenny."
+	else
+		warn "Vysledok zlucenia je prazdny - nechavam povodny guisettings.xml."
+	fi
+}
+
+# ================================================================== all =====
+
+cmd_all() {
+	cmd_info
+	echo
+	cmd_install
+	echo
+	cmd_sync
+	echo
+	say "Hotovo."
+	dim "  Prihlasovacie udaje Stream Cinema:  $0 creds"
+	dim "  Prepinanie Pi <-> Mac:              ./kodi-switch.sh mac|pi|status"
+}
+
+# ================================================================ usage =====
+
+usage() {
+	cat <<-EOF
+	kodi-mac-clone - spravi na Macu rovnake Kodi ako je na Raspberry Pi
+
+	Pouzitie: $(basename "$0") <prikaz>
+
+	  setup-ssh   jednorazovo skopiruje SSH kluc na Pi (aby netreba heslo)
+	  info        vypise co je na Pi: verzia Kodi, skin, zoznam doplnkov
+	  creds       vypise prihlasovacie MENO a HESLO pre Stream Cinema
+	  install     nainstaluje na Mac rovnaku verziu Kodi ako ma Pi
+	  sync        prenesie doplnky a nastavenia z Pi na Mac
+	  all         info + install + sync
+
+	Premenne prostredia:
+	  PI_HOST     adresa Pi (napr. 192.168.1.50 alebo libreelec.local)
+	  PI_USER     pouzivatel na Pi (default: root)
+	  KODI_MAJOR  vynuti verziu Kodi pri 'install' (napr. 21)
+	  ASSUME_YES  neptat sa na potvrdenia
+
+	Pi a Mac nesmu mat Kodi zapnute naraz - na prepinanie sluzi
+	./kodi-switch.sh
+	EOF
+}
+
+case "${1:-}" in
+	setup-ssh) cmd_setup_ssh ;;
+	info)      cmd_info ;;
+	creds)     cmd_creds ;;
+	install)   cmd_install ;;
+	sync)      cmd_sync ;;
+	all)       cmd_all ;;
+	-h|--help|help|'') usage ;;
+	*)         usage; exit 1 ;;
+esac
