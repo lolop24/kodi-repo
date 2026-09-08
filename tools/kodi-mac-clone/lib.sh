@@ -236,15 +236,23 @@ pi_kodi_running() {
 	[ "$(pi_ssh_quiet 'systemctl is-active kodi 2>/dev/null || echo unknown' | tr -d '\r')" = "active" ]
 }
 
+# POZOR: `killall kodi.bin` na LibreELEC NEFUNGUJE - kodi.service ma
+# Restart=always s RestartSec=2, takze Kodi sa o dve sekundy vrati.
+# Iba `systemctl stop` je z Restart= vynimkou.
 pi_kodi_stop() {
 	say "Zastavujem Kodi na Pi..."
-	pi_ssh 'systemctl stop kodi' || die "Nepodarilo sa zastavit Kodi na Pi."
+	pi_ssh_quiet 'systemctl stop kodi' || die "Nepodarilo sa zastavit Kodi na Pi."
+	# Prikaz sa vrati skor, nez je Kodi naozaj prec: ExecStop poslie SIGTERM
+	# a TimeoutStopSec je 30 s. Pocas toho Kodi este zapisuje guisettings.xml
+	# a SQLite databazy, takze do profilu sa nesmie sahat.
 	_n=0
 	while pi_kodi_running; do
 		_n=$((_n + 1))
-		[ "$_n" -gt 30 ] && die "Kodi na Pi sa nezastavilo."
+		[ "$_n" -gt 45 ] && die "Kodi na Pi sa nezastavilo ani po 45 s."
 		sleep 1
 	done
+	# male docasne okno na doflushnutie diskovych zapisov
+	sleep 2
 	ok "Kodi na Pi je vypnute."
 }
 

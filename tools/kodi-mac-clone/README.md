@@ -13,8 +13,14 @@ Vsetko sa spusta na Macu. Na Pi sa chodi cez SSH, nic sa tam neinstaluje.
 
 ### Na Raspberry Pi zapni SSH
 
-V Kodi na Pi: **Settings → LibreELEC → Services → Enable SSH**.
-Tam si zaroven pozri IP adresu: **Settings → LibreELEC → Connections**.
+SSH je na LibreELEC standardne **vypnute** — kym ho nezapnes, na porte 22
+nepocuva nic. V Kodi na Pi:
+**Doplnky → LibreELEC Configuration → Services → Enable SSH**.
+Tam si zaroven pozri IP adresu (**Connections**).
+
+> Prihlasovacie meno je `root`, standardne heslo `libreelec`.
+> Ak mas v tom istom menu zapnute aj *Disable SSH Password*, heslo nepojde a
+> musis pouzit kluc — `setup-ssh` nizsie ho aj tak nastavi.
 
 ### Na Macu skopiruj SSH kluc
 
@@ -42,6 +48,11 @@ echo 'export PI_HOST=192.168.1.50' >> ~/.zshrc
 
 Vypise verziu Kodi, verziu LibreELEC, model Pi, aktivny skin, zoznam doplnkov
 a zoznam doplnkov, ktore maju vlastne nastavenia.
+
+Verzia Kodi sa zistuje z `/usr/lib/kodi/kodi.bin --version` — funguje aj ked
+Kodi bezi a nepotrebuje GUI. Ak by to nevyslo, skusi sa hlavicka `kodi.log` a
+az uplne nakoniec odhad z verzie LibreELEC (ten sa aj oznaci ako odhad, lebo
+na nightly buildoch nesedi).
 
 ---
 
@@ -119,6 +130,21 @@ KODI_MAJOR=21 ./kodi-mac-clone.sh install
 Pred zapisom si spravi **zalohu** doterajsieho profilu do
 `~/Library/Application Support/Kodi.zaloha-<datum>`.
 
+### Poradie krokov
+
+Nie je lubovolne — Kodi rozhoduje o zapnuti doplnku podla databazy
+`Addons*.db`, **nie** podla toho, ci je priecinok na disku. Skopirovany
+doplnok si Kodi pri starte zaregistruje, ale necha ho **vypnuty**. A keby sa
+skin zapisal do `guisettings.xml` skor, nez je zapnuty, Kodi by ho nenacitalo,
+spadlo by spat na Estuary a nastavenie by si prepisalo. Preto:
+
+1. vypne Kodi na Macu aj na Pi (a pocka, kym naozaj skonci)
+2. zazalohuje doterajsi profil na Macu
+3. prenesie doplnky, `addon_data` a databazy
+4. **spusti Kodi raz**, aby si nove doplnky zapisalo do `Addons*.db`, a vypne ho
+5. v tej databaze doplnky **zapne** (`sqlite3`)
+6. **az teraz** zluci `guisettings.xml` — skin uz je zapnuty, takze sa nacita
+
 ### Co sa prenasa
 
 | Co | Preco |
@@ -129,8 +155,14 @@ Pred zapisom si spravi **zalohu** doterajsieho profilu do
 | `favourites.xml` | oblubene |
 | `profiles.xml`, `advancedsettings.xml` | profily a rozsirene nastavenia |
 | `keymaps/` | vlastne klavesove skratky |
-| `Database/MyVideos*.db`, `MyMusic*.db` | kniznica + co uz mas pozrete |
-| vybrane casti `guisettings.xml` | skin, tema, jazyk, nastavenie titulkov |
+| `Database/MyVideos*.db` | kniznica, co uz mas pozrete, kde si skoncil |
+| `Database/MyMusic*.db` | hudobna kniznica |
+| `Database/ViewModes*.db` | ako mas nastavene zobrazenie a triedenie |
+| `Database/Textures*.db` + `Thumbnails/` | cache plagatov a obrazkov (`SKIP_THUMBNAILS=1` to preskoci) |
+| `guisettings.xml` okrem denylistu | skin, jazyk, titulky, kniznica, sporic, cely vzhlad |
+
+SQLite subory su bajtovo prenositelne medzi ARM Linuxom a macOS a pri rovnakej
+verzii Kodi sedia aj nazvy suborov, takze nebezi ziadna migracia schemy.
 
 ### Co sa zamerne NEPRENASA
 
@@ -139,18 +171,24 @@ Pred zapisom si spravi **zalohu** doterajsieho profilu do
 | doplnky, ktorych `<platform>` neobsahuje `all` / `osx` / `osx-arm64` | Kodi ich na macOS **ticho zahodi** — nikde sa neukazu a nic nenapise |
 | doplnky obsahujuce `.so` / `.dylib` | su skompilovane pre ARM Linux; ak sa navyse tvaria ako `platform=all`, vedia Kodi zhodit |
 | `inputstream.*`, `peripheral.*`, `pvr.*`, `game.*`, `vfs.*`, `visualization.*` … | macOS build Kodi si prinasa vlastne |
-| `service.libreelec.*`, `os.*`, `driver.*`, `virtual.*` | existuju len na LibreELEC |
-| `guisettings.xml` ako celok | obsahuje zvukovu kartu, rozlisenie a HW dekodovanie z Raspberry — na Macu by robilo problemy |
-| `Database/Textures*.db`, `Addons*.db` | patria k inej sade doplnkov a inej platforme |
+| `service.libreelec.*`, `os.*`, `driver.*`, `virtual.*` | existuju len na LibreELEC (`driver.*` su navyse kernel moduly) |
+| `Database/Addons*.db` | Kodi z nej pri prvom starte **vymaze** vsetky doplnky, ktore na Macu nie su — vratane repozitarov a ich cache — a naopak nechala by vypnute tie, co mali na Pi `enabled=0` |
+| `Database/TV*.db`, `Epg*.db` | patria PVR doplnkom, ktore na Macu nebudu |
+| z `guisettings.xml`: `audiooutput.*`, `videoscreen.*`, `window.*`, `services.*`, `powermanagement.*`, `videoplayer.use*` | viazane na hardver a siet Raspberry |
 
 Triedenie doplnkov robi rovnaka logika, aku pouziva samotne Kodi
 (`PlatformSupportsAddon`): na macOS prejdu len tokeny `all`, `osx` a podla
 procesora `osx-arm64`/`osxarm64` alebo `osx-x86_64`/`osx64`.
 
-Z `guisettings.xml` sa preberaju len tieto skupiny nastaveni:
-`lookandfeel.*`, `subtitles.*`, `filelists.*`, `myvideos.*`, `videolibrary.*`,
-`musiclibrary.*`, `slideshow.*`, `weather.*` a jazykove `locale.*`.
-Vsetko ostatne (zvuk, obraz, siet, napajanie) si Mac drzi svoje.
+`guisettings.xml` sa **kopiruje cely okrem toho denylistu** — nie naopak. Preto
+sa prenesie aj sporic obrazovky, nastavenie kniznice a zvysok vzhladu, kym si
+Mac necha svoju zvukovu kartu a rozlisenie. Zvlast dolezity je
+`audiooutput.audiodevice`: retazec typu `ALSA:hdmi:CARD=vc4hdmi0` Kodi na macOS
+neodmietne ani neopravi — pri kazdom starte len spadne na nahodne zariadenie a
+v subore ostane zla hodnota navzdy.
+
+> Pri zapise sa z prenesenych poloziek odstranuje atribut `default="true"`.
+> Bez toho by Kodi hodnotu precitalo a hned zahodilo.
 
 ### Vsetko naraz
 
@@ -188,6 +226,12 @@ Potom uz len `kodi-mac` / `kodi-pi`.
 
 > Na Pi sa Kodi zapina a vypina cez `systemctl start|stop kodi`, cize samotny
 > Raspberry ostava zapnuty a dostupny cez SSH — vypina sa iba Kodi.
+>
+> `killall kodi.bin` by nefungovalo: `kodi.service` ma `Restart=always`
+> s `RestartSec=2`, takze Kodi by sa o dve sekundy vratilo. Vynimkou z
+> `Restart=` je iba `systemctl stop`. Skript navyse caka, kym unit naozaj
+> prejde do `inactive` — `systemctl stop` sa vracia skor, nez Kodi doflushuje
+> `guisettings.xml` a databazy (`TimeoutStopSec=30`).
 
 ---
 
@@ -212,8 +256,14 @@ mv ~/Library/Application\ Support/Kodi.zaloha-<datum> ~/Library/Application\ Sup
 ```
 
 **Doplnky su nainstalovane, ale vypnute**
-V Kodi: **Doplnky → Moje doplnky** a zapni ich. Kodi si doplnky najdene na
-disku registruje pri starte, ale zapnutie si niekedy pyta rucne.
+Toto ma riesit krok 5 (`sqlite3` zapne riadky v `Addons*.db`). Ak by `sqlite3`
+na Macu chybal alebo by sa zapis nepodaril, skript to povie a doplnky zapnes
+rucne: **Doplnky → Moje doplnky**.
+
+**Skin sa vratil na Estuary**
+Znamena to, ze `lookandfeel.skin` sa zapisal skor, nez bol skin zapnuty. Zapni
+skin v **Doplnky → Moje doplnky → Vzhlady**, potom pusti `sync` este raz —
+alebo skin proste nastav rucne v **Nastavenia → Rozhranie → Vzhlad**.
 
 **Stream Cinema hlasi, ze ucet je prihlaseny inde**
 Bezia obe Kodi naraz. `./kodi-switch.sh status` a potom `mac` alebo `pi`.

@@ -69,17 +69,25 @@ PI_OS_NAME=''
 detect_pi_kodi_version() {
 	[ -n "$PI_KODI_VERSION" ] && return 0
 
-	# 1) hlavicka v kodi.log: "Starting Kodi (21.2 (21.2.0) Git:...)"
-	PI_KODI_VERSION=$(pi_ssh_quiet "head -n 60 $PI_KODI_HOME/temp/kodi.log 2>/dev/null" \
-		| sed -n 's/.*Starting Kodi (\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1 | tr -d '\r')
+	# 1) samotna binarka - funguje aj ked Kodi bezi, netreba GUI ani log.
+	#    Vypise: "Kodi Media Center 21.2 (21.2.0) Git:20240915-a1b2c3d4"
+	PI_KODI_VERSION=$(pi_ssh_quiet '/usr/lib/kodi/kodi.bin --version 2>/dev/null' \
+		| sed -n 's/^Kodi Media Center \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1 | tr -d '\r')
 
-	# 2) starsi log
+	# 2) hlavicka v kodi.log. Verzia obsahuje vnorene zatvorky:
+	#    "Starting Kodi (21.2 (21.2.0) Git:...). Platform: Linux ARM 64-bit"
+	#    - preto sa kotvime na zaciatok, nie na prvu zatvorku.
 	if [ -z "$PI_KODI_VERSION" ]; then
-		PI_KODI_VERSION=$(pi_ssh_quiet "head -n 60 $PI_KODI_HOME/temp/kodi.old.log 2>/dev/null" \
-			| sed -n 's/.*Starting Kodi (\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1 | tr -d '\r')
+		for _log in kodi.log kodi.old.log; do
+			PI_KODI_VERSION=$(pi_ssh_quiet "head -n 60 $PI_KODI_HOME/temp/$_log 2>/dev/null" \
+				| sed -n 's/.*Starting Kodi (\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' \
+				| head -n 1 | tr -d '\r')
+			[ -n "$PI_KODI_VERSION" ] && break
+		done
 	fi
 
-	# 3) odvod z verzie LibreELEC (LE 10 -> Kodi 19, 11 -> 20, 12 -> 21, 13 -> 22)
+	# 3) posledna moznost: odhad z verzie LibreELEC. Je to naozaj len odhad -
+	#    na nightly a cudzich buildoch nesedi, preto to aj povieme.
 	if [ -z "$PI_KODI_VERSION" ]; then
 		_le=$(pi_ssh_quiet 'sed -n "s/^VERSION_ID=\"\{0,1\}\([0-9][0-9]*\).*/\1/p" /etc/os-release' | head -n 1 | tr -d '\r')
 		case "$_le" in
@@ -88,7 +96,10 @@ detect_pi_kodi_version() {
 			12) PI_KODI_VERSION='21' ;;
 			13) PI_KODI_VERSION='22' ;;
 		esac
-		[ -n "$PI_KODI_VERSION" ] && warn "Verzia Kodi odhadnuta z LibreELEC $_le."
+		if [ -n "$PI_KODI_VERSION" ]; then
+			warn "Verziu Kodi som nezistil priamo, odhadujem $PI_KODI_VERSION z LibreELEC $_le."
+			warn "Ak to nesedi, zadaj ju rucne: KODI_MAJOR=<cislo> $0 install"
+		fi
 	fi
 
 	[ -n "$PI_KODI_VERSION" ] || return 1
@@ -538,60 +549,170 @@ cmd_sync() {
 			"$MAC_KODI_HOME/userdata/" && printf '  keymaps/\n'
 	fi
 
-	# Kniznica (videnost, watched status) je prenositelna. Textures a Addons
-	# databazu zamerne neberieme - patria k inej sade doplnkov a inej platforme.
+	# SQLite subory su bajtovo prenositelne medzi ARM Linuxom a macOS a pri
+	# rovnakej verzii Kodi sedia aj nazvy, takze nebezi ziadna migracia.
+	# MyVideos = kniznica + co uz mas pozrete, ViewModes = nastavenie zobrazenia,
+	# Textures + Thumbnails = cache obrazkov.
+	# Addons*.db sa NEKOPIRUJE: Kodi pri starte vyhodi z nej vsetky doplnky,
+	# ktore na Macu nie su, vratane repozitarov, a naopak vie nechat vypnute
+	# tie, ktore mali na Pi enabled=0.
+	# TV*/Epg*.db patria PVR doplnkom, ktore na Macu nebudu.
 	mkdir -p "$MAC_KODI_HOME/userdata/Database"
-	for _db in $(pi_ssh_quiet "ls -1 $PI_KODI_HOME/userdata/Database 2>/dev/null" | tr -d '\r' | grep -E '^My(Videos|Music)[0-9]+\.db$'); do
+	for _db in $(pi_ssh_quiet "ls -1 $PI_KODI_HOME/userdata/Database 2>/dev/null" \
+			| tr -d '\r' | grep -E '^(My(Videos|Music)|ViewModes|Textures)[0-9]+\.db$'); do
 		pi_scp "$PI_USER@$PI_HOST:$PI_KODI_HOME/userdata/Database/$_db" \
 			"$MAC_KODI_HOME/userdata/Database/$_db" && printf '  Database/%s\n' "$_db"
 	done
 
+	if [ -z "${SKIP_THUMBNAILS:-}" ] && pi_ssh_quiet "test -d $PI_KODI_HOME/userdata/Thumbnails"; then
+		_tsize=$(pi_ssh_quiet "du -sh $PI_KODI_HOME/userdata/Thumbnails 2>/dev/null | cut -f1" | tr -d '\r')
+		say "Prenasam cache obrazkov (Thumbnails${_tsize:+, $_tsize})..."
+		dim "  (preskocis cez SKIP_THUMBNAILS=1)"
+		pi_scp -r "$PI_USER@$PI_HOST:$PI_KODI_HOME/userdata/Thumbnails" \
+			"$MAC_KODI_HOME/userdata/" || warn "Thumbnails sa nepodarilo preniest cele."
+	fi
+
+	audit_local_paths
+
+	# ------------------------------------------ registracia a zapnutie -----
+	# Kodi rozhoduje o zapnuti doplnku podla Addons*.db, NIE podla toho, ci
+	# je priecinok na disku. Skopirovany doplnok sa pri starte zaregistruje,
+	# ale s enabled=0 - cize by tam vsetko lezalo vypnute. Preto Kodi raz
+	# spustime (nech si doplnky zapise do DB), vypneme a v DB ich zapneme.
+	say "Spustam Kodi, aby si nove doplnky zaregistrovalo..."
+	open -a "$MAC_KODI_APP"
+	sleep 25
+	mac_kodi_stop
+
+	enable_copied_addons "$_take"
+
 	# ------------------------------------------------------ guisettings ----
+	# Az teraz, ked je skin zapnuty. Keby sme lookandfeel.skin zapisali skor,
+	# Kodi by skin nenacitalo (bol by vypnuty), spadlo by spat na Estuary a
+	# nastavenie by si prepisalo.
 	sync_guisettings
 
 	echo
 	ok "Profil prenesenny. Zaloha povodneho: $_backup"
 
-	if [ "$_pi_was_running" = '1' ]; then
-		echo
-		warn "Kodi na Pi som nechal vypnute zamerne - nesmu bezat obe naraz."
-		dim "  Zapnut Mac:  ./kodi-switch.sh mac"
-		dim "  Zapnut Pi :  ./kodi-switch.sh pi"
+	echo
+	warn "Kodi nechavam vypnute na oboch stranach - nesmu bezat naraz."
+	dim "  Zapnut Mac:  ./kodi-switch.sh mac"
+	dim "  Zapnut Pi :  ./kodi-switch.sh pi"
+}
+
+# V Kodi rozhoduje o zapnuti doplnku tabulka `installed` v Addons*.db.
+enable_copied_addons() {
+	_list="$1"
+
+	if ! command -v sqlite3 >/dev/null 2>&1; then
+		warn "Na Macu nie je sqlite3 - doplnky budes musiet zapnut rucne."
+		warn "V Kodi: Doplnky -> Moje doplnky -> kazdy zapni."
+		return 0
+	fi
+
+	_adb=$(ls -1 "$MAC_KODI_HOME/userdata/Database/"Addons*.db 2>/dev/null | sort -V | tail -n 1)
+	if [ -z "$_adb" ]; then
+		warn "Nenasiel som Addons*.db - doplnky zapni rucne v Kodi."
+		return 0
+	fi
+
+	say "Zapinam prenesene doplnky v $(basename "$_adb") ..."
+
+	# zoznam id-ciek pre SQL, s escapovanym apostrofom
+	_in=$(sed "s/'/''/g; s/^/'/; s/\$/'/" "$_list" | grep -v "^''$" | paste -sd',' -)
+	if [ -z "$_in" ]; then
+		warn "Ziadne doplnky na zapnutie."
+		return 0
+	fi
+
+	if ! sqlite3 "$_adb" "UPDATE installed SET enabled=1 WHERE addonID IN ($_in);"; then
+		warn "Zapis do Addons DB zlyhal - doplnky zapni rucne v Kodi."
+		return 0
+	fi
+
+	# novsie schemy maju aj dovod vypnutia; ak stlpec nie je, prikaz ticho zlyha
+	sqlite3 "$_adb" "UPDATE installed SET disabledReason=0 WHERE addonID IN ($_in);" 2>/dev/null || true
+
+	_want=$(grep -c . "$_list" 2>/dev/null || echo 0)
+	_on=$(sqlite3 "$_adb" "SELECT count(*) FROM installed WHERE enabled=1 AND addonID IN ($_in);" 2>/dev/null || echo '?')
+	_known=$(sqlite3 "$_adb" "SELECT count(*) FROM installed WHERE addonID IN ($_in);" 2>/dev/null || echo '?')
+
+	ok "Zapnute: $_on z $_want prenesenych doplnkov."
+
+	if [ "$_known" != '?' ] && [ "$_known" -lt "$_want" ] 2>/dev/null; then
+		warn "Kodi si $((_want - _known)) doplnkov vobec nezaregistrovalo."
+		warn "Zvycajne im chyba zavislost alebo nesedi verzia Kodi."
+		dim "  Pozri ~/Library/Logs/kodi.log"
+	fi
+	if [ "$_on" = '0' ]; then
+		warn "Nezapol sa ziadny - zapni ich rucne: Doplnky -> Moje doplnky."
 	fi
 }
 
-# guisettings.xml sa neprenasa cely - obsahuje nastavenia zvukovej karty,
-# rozlisenia a hardveroveho dekodovania z Raspberry, ktore by na Macu robili
-# problemy. Prenesieme len to, co robi Kodi "rovnake na pohlad".
+# Nastavenia, ktore ukazuju na cesty z Raspberry, na Macu neexistuju.
+audit_local_paths() {
+	_hits=''
+	for _f in sources.xml mediasources.xml favourites.xml advancedsettings.xml; do
+		_p="$MAC_KODI_HOME/userdata/$_f"
+		[ -f "$_p" ] || continue
+		if grep -qE '(/storage/|/var/media/|/flash/)' "$_p" 2>/dev/null; then
+			_hits="$_hits $_f"
+		fi
+	done
+	if [ -n "$_hits" ]; then
+		echo
+		warn "Tieto subory ukazuju na cesty z Raspberry, ktore na Macu neexistuju:"
+		for _f in $_hits; do
+			dim "    userdata/$_f"
+			grep -oE '(/storage|/var/media|/flash)[^"<[:space:]]*' "$MAC_KODI_HOME/userdata/$_f" \
+				2>/dev/null | sort -u | head -n 5 | sed 's/^/      /'
+		done
+		warn "Sietove zdroje (smb://, nfs://, http://) su v poriadku, lokalne cesty oprav v Kodi."
+	fi
+}
+
+# guisettings.xml sa neprenasa cely - par nastaveni je viazanych na hardver
+# Raspberry a na Macu by skodili. Vsetko ostatne sa prenasa, aby Kodi na Macu
+# vyzeralo a spravalo sa rovnako.
 PY_MERGE_GUI='
 import sys, xml.etree.ElementTree as ET
 
-TAKE_PREFIXES = (
-    "lookandfeel.",        # skin, tema, farby, font, zoom
-    "subtitles.",          # vzhlad a jazyk titulkov
-    "filelists.",
-    "myvideos.",
-    "videolibrary.",
-    "musiclibrary.",
-    "slideshow.",
-    "weather.",
+# Berieme VSETKO okrem tohoto zoznamu - takto sa prenesie skin, jazyk,
+# titulky, kniznica, sporic aj cely vzhlad, cize Mac vyzera naozaj rovnako.
+#
+# Nechavame Macu jeho vlastne:
+#   audiooutput.*   zvukova karta; retazec typu "ALSA:hdmi:CARD=vc4hdmi0" sa
+#                   na macOS nezahodi ani neopravi - Kodi len pri kazdom
+#                   starte spadne na nahodne zariadenie a v subore ostane
+#                   navzdy zla hodnota
+#   videoscreen.*   rozlisenie, obrazovka, refresh
+#   window.*        velkost okna
+#   services.*      nazov zariadenia, porty, heslo k web serveru
+#   powermanagement.*  vypinanie/uspavanie
+#   videoplayer.use*   HW dekodovanie (vdpau/vaapi/prime/mediacodec) - existuje
+#                   len na Linuxe/Androide, macOS ma vlastne usevtb
+DENY_PREFIXES = (
+    "audiooutput.",
+    "videoscreen.",
+    "window.",
+    "services.",
+    "powermanagement.",
 )
-TAKE_EXACT = (
-    "locale.language",
-    "locale.charset",
-    "locale.audiolanguage",
-    "locale.subtitlelanguage",
-    "locale.country",
-    "general.addonupdates",
-    "general.addonnotifications",
-    "general.addonforeignfilter",
-    "general.addonbrokenfilter",
+DENY_EXACT = (
+    "debug.screenshotpath",
+    "input.libinputkeyboardlayout",
+    "videoplayer.prefervaapirender",
 )
 
 def wanted(sid):
-    if sid in TAKE_EXACT:
-        return True
-    return any(sid.startswith(p) for p in TAKE_PREFIXES)
+    if sid in DENY_EXACT:
+        return False
+    if any(sid.startswith(p) for p in DENY_PREFIXES):
+        return False
+    if sid.startswith("videoplayer.use"):
+        return False
+    return True
 
 def value_of(el):
     v = el.get("value")
@@ -720,10 +841,11 @@ usage() {
 	  all         info + install + sync
 
 	Premenne prostredia:
-	  PI_HOST     adresa Pi (napr. 192.168.1.50 alebo libreelec.local)
-	  PI_USER     pouzivatel na Pi (default: root)
-	  KODI_MAJOR  vynuti verziu Kodi pri 'install' (napr. 21)
-	  ASSUME_YES  neptat sa na potvrdenia
+	  PI_HOST          adresa Pi (napr. 192.168.1.50 alebo libreelec.local)
+	  PI_USER          pouzivatel na Pi (default: root)
+	  KODI_MAJOR       vynuti verziu Kodi pri 'install' (napr. 21)
+	  SKIP_THUMBNAILS  pri 'sync' neprenasa cache obrazkov
+	  ASSUME_YES       neptat sa na potvrdenia
 
 	Pi a Mac nesmu mat Kodi zapnute naraz - na prepinanie sluzi
 	./kodi-switch.sh
