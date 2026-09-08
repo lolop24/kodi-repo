@@ -191,32 +191,59 @@ Zistene citanim kodu, ktory tieto nastavenia pouziva:
 Do `stream-cinema.online` sa **neposiela** ziadny kra.sk token — tie dva svety
 su oddelene.
 
-### Identita zariadenia sa prenasa (zamerne)
+### system.uuid: vzdy to, co je na Pi
 
-`system.uuid` je nahodne vygenerovane id instalacie a `system.auth_token` je
+**`system.uuid` na Macu sa vzdy nastavi na hodnotu, ktora je prave na Pi.**
+Nemaze sa, negeneruje sa nove, neexistuje prepinac, ktory by to vypol.
+
+Preco to tak musi byt: `system.uuid` je id instalacie a `system.auth_token` je
 32-znakovy token, ktory si server vydava **vymenou prave za to uuid**. Patria
-k sebe. Ked by Mac dostal nove uuid, ale prevzal stary token, vznikne
-nesuladna dvojica a doplnok vie skoncit modalnym oknom:
+k sebe. Nove uuid so zdedenym tokenom je nesuladna dvojica a doplnok skonci
+modalnym oknom:
 
 > „Váš AUTH-TOKEN je neplatný. V následujícím menu vyberte existující token"
 
-Kedze Pi a Mac tak ci tak **nikdy nebezia naraz**, cistejsie je tvarit sa
-navonok ako jedno zariadenie, ktore sa presuva medzi strojmi. Preto sa
-`system.uuid` aj `system.auth_token*` prenasaju.
+Kedze Pi a Mac nikdy nebezia naraz, navonok to ma byt **jedno zariadenie,
+ktore sa presuva medzi strojmi**. Preto sa neprenasa len `system.uuid`, ale aj
+`system.auth_token` a `system.auth_tokens`.
 
-Ak by si niekedy chcel z Macu naozaj **samostatne** zariadenie:
+`sync` to na konci **overi** — precita uuid z Pi aj z Macu, a ak nesedia,
+prepise Macu to z Pi a znovu skontroluje.
 
-```sh
-SC_NEW_IDENTITY=1 ./kodi-mac-clone.sh sync
+### Zaloha uuid
+
+Uuid sa zalohuje **mimo Kodi profilu**, do:
+
+```
+~/Library/Application Support/kodi-mac-clone/stream-cinema-uuid.txt
+~/Library/Application Support/kodi-mac-clone/stream-cinema-uuid.history
 ```
 
-Vtedy sa identita zmaze a doplnok si na Macu vyrobi vlastnu. Ma to zmysel iba
-vtedy, ak Pi a Mac chces pouzivat nezavisle.
+Zamerne mimo profilu: profil sa pri kazdom `sync` prepisuje a da sa stratit aj
+preinstalaciou Kodi. Keby sa uuid stratilo, doplnok si vyrobi nove a **stare uz
+nikde nie je** — server by ta videl ako uplne ine zariadenie.
 
-Session kra.sk (`kraska.token`, `kraska.chsum`) sa maze **vzdy** — doplnok sa
-prihlasi menom a heslom nanovo. `kraska.chsum` sa navyse zvonka nikdy netrafi:
-doplnok do hashu zapeka Python `repr` bajtov, takze vypocitana hodnota vzdy
-nesedi a doplnok ju zahodi.
+Subory maju prava `600`. Historia je append-only, takze aj po zmene vidis
+vsetky predchadzajuce hodnoty aj s casom a zdrojom.
+
+```sh
+./kodi-mac-clone.sh uuid           # zrovna Mac s Pi + zalohuje
+./kodi-mac-clone.sh uuid show      # uuid na Pi, na Macu, v zalohe + porovnanie
+./kodi-mac-clone.sh uuid restore   # zapise na Mac uuid zo zalohy
+```
+
+`uuid restore` je zachranna brzda pre pripad, ze by Pi dosluzilo alebo bolo
+nedostupne — hodnota sa vtedy vezme zo zalohy.
+
+Ak sa uuid oproti zalohe zmeni, skript to **nahlasi** a stara hodnota ostane
+v historii.
+
+### Session kra.sk sa maze vzdy
+
+`kraska.token` a `kraska.chsum` sa pri prenose odstrania — doplnok sa prihlasi
+menom a heslom nanovo. `kraska.chsum` sa navyse zvonka nikdy netrafi: doplnok
+do hashu zapeka Python `repr` bajtov, takze vypocitana hodnota vzdy nesedi
+a doplnok ju zahodi.
 
 Triedenie doplnkov robi rovnaka logika, aku pouziva samotne Kodi
 (`PlatformSupportsAddon`): na macOS prejdu len tokeny `all`, `osx` a podla

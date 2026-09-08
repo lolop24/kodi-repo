@@ -12,6 +12,7 @@
 #   ./kodi-mac-clone.sh install     # nainstaluje na Mac rovnaku verziu Kodi
 #   ./kodi-mac-clone.sh sync        # prenesie doplnky a nastavenia z Pi
 #   ./kodi-mac-clone.sh all         # info + install + sync
+#   ./kodi-mac-clone.sh uuid        # zrovna system.uuid s Pi + zalohuje ho
 #
 set -u
 
@@ -599,6 +600,14 @@ cmd_sync() {
 	# nastavenie by si prepisalo.
 	sync_guisettings
 
+	# Uplne nakoniec, az ked uz Kodi na Macu viac nepobezi: over, ze
+	# system.uuid naozaj sedi s Pi, a zalohuj ho mimo profilu.
+	echo
+	say "Overujem identitu zariadenia voci Stream Cinema..."
+	if ! sc_uuid_enforce; then
+		warn "system.uuid sa nepodarilo zrovnat - sprav to este raz cez:  $0 uuid"
+	fi
+
 	echo
 	ok "Profil prenesenny. Zaloha povodneho: $_backup"
 
@@ -657,6 +666,43 @@ enable_copied_addons() {
 	fi
 }
 
+# Nastavi <setting> na dane hodnoty. Argumenty su dvojice: id hodnota id hodnota...
+# XML cita zo stdin, vysledok pise na stdout. Chybajuci uzol vytvori.
+PY_SET_SETTINGS='
+import sys, xml.etree.ElementTree as ET
+args = sys.argv[1:]
+if len(args) % 2:
+    sys.stderr.write("ocakavam dvojice id hodnota\n")
+    sys.exit(2)
+pairs = list(zip(args[0::2], args[1::2]))
+data = sys.stdin.buffer.read()
+if data.strip():
+    root = ET.fromstring(data)
+else:
+    root = ET.Element("settings", {"version": "2"})
+# Kodi 18+ drzi hodnotu v texte, starsie v atribute value
+uses_attr = any(el.get("value") is not None for el in root.iter("setting"))
+by_id = {}
+for el in root.iter("setting"):
+    sid = el.get("id")
+    if sid:
+        by_id[sid] = el
+for sid, val in pairs:
+    el = by_id.get(sid)
+    if el is None:
+        el = ET.SubElement(root, "setting", {"id": sid})
+        by_id[sid] = el
+    # default="true" by Kodi hodnotu precitalo a hned zahodilo
+    if "default" in el.attrib:
+        del el.attrib["default"]
+    if uses_attr:
+        el.set("value", val)
+        el.text = None
+    else:
+        el.text = val
+sys.stdout.buffer.write(ET.tostring(root, encoding="utf-8", xml_declaration=True))
+'
+
 # Odstrani <setting> s danymi id. XML cita zo stdin, vysledok pise na stdout.
 PY_STRIP_SETTINGS='
 import sys, xml.etree.ElementTree as ET
@@ -680,49 +726,243 @@ sys.stdout.buffer.write(ET.tostring(root, encoding="utf-8", xml_declaration=True
 # sa aj tak neda spravne vypocitat.
 SC_KRASKA_SESSION_IDS='kraska.token kraska.chsum kra_token kra_chsum ws_token'
 
-# Identita zariadenia voci stream-cinema.online. NEPRENASA sa iba vtedy, ked
-# chces mat z Macu naozaj druhe, samostatne zariadenie (SC_NEW_IDENTITY=1).
-#
-# Standardne sa PRENASA, a to zamerne. Doplnok posiela `system.uuid` v hlavicke
-# X-Uuid aj v query ako uid=, a `system.auth_token` v X-AUTH-TOKEN. Tie dve
-# patria k sebe: token si server vydava vymenou za konkretne uuid. Ked Mac
-# dostane nove uuid, ale prevezme stary token, vznikne nesuladna dvojica a
-# doplnok vie skoncit modalnym oknom "Vas AUTH-TOKEN je neplatny".
-# Kedze Pi a Mac aj tak nikdy nebezia naraz, cistejsie je tvarit sa navonok
-# ako JEDNO zariadenie, ktore sa presuva medzi strojmi.
-SC_DEVICE_IDS='system.uuid system.auth_token system.auth_tokens system.auth_token_updated'
+# Identita zariadenia voci stream-cinema.online sa PRENASA VZDY a nikdy sa
+# nemaze. Doplnok posiela `system.uuid` v hlavicke X-Uuid aj v query ako uid=
+# a `system.auth_token` v X-AUTH-TOKEN. Tie dve patria k sebe: token si server
+# vydava vymenou za konkretne uuid. Nove uuid so zdedenym tokenom = nesuladna
+# dvojica a modalne okno "Vas AUTH-TOKEN je neplatny".
+# Kedze Pi a Mac nikdy nebezia naraz, navonok to ma byt JEDNO zariadenie,
+# ktore sa presuva medzi strojmi - s uuid, ake je prave na Pi.
+# Tieto sa teda pri prenose NIKDY nemazu:
+SC_IDENTITY_IDS='system.uuid system.auth_token system.auth_tokens'
+
+# Vypise, ci sa polia identity na Macu zhoduju s Pi.
+sc_identity_compare() {
+	_pf=$(pi_sc_settings_path)
+	_mf=$(mac_sc_settings_path)
+	[ -f "$_mf" ] || return 0
+
+	# shellcheck disable=SC2086
+	read_settings "$_pf" $SC_IDENTITY_IDS > "$WORK_DIR/id-pi.tsv" 2>/dev/null || return 0
+	# shellcheck disable=SC2086
+	run_py "$PY_READ_SETTING" $SC_IDENTITY_IDS < "$_mf" > "$WORK_DIR/id-mac.tsv" 2>/dev/null || return 0
+
+	for _id in $SC_IDENTITY_IDS; do
+		_a=$(awk -F'\t' -v k="$_id" '$1==k {print $2}' "$WORK_DIR/id-pi.tsv")
+		_b=$(awk -F'\t' -v k="$_id" '$1==k {print $2}' "$WORK_DIR/id-mac.tsv")
+		if [ -z "$_a" ] && [ -z "$_b" ]; then
+			printf '  %-22s %s\n' "$_id" "${C_DIM}(nikde nevyplnene)${C_OFF}"
+		elif [ "$_a" = "$_b" ]; then
+			printf '  %-22s %ssedi%s\n' "$_id" "$C_GRN" "$C_OFF"
+		else
+			printf '  %-22s %sLISI SA%s  Pi=%s Mac=%s\n' "$_id" "$C_YEL" "$C_OFF" \
+				"${_a:-(prazdne)}" "${_b:-(prazdne)}"
+		fi
+	done
+}
 
 scrub_sc_session() {
 	_scf="$MAC_KODI_HOME/userdata/addon_data/$SC_ADDON_ID/settings.xml"
 	[ -f "$_scf" ] || return 0
 
-	_ids="$SC_KRASKA_SESSION_IDS"
-	if [ -n "${SC_NEW_IDENTITY:-}" ]; then
-		_ids="$_ids $SC_DEVICE_IDS"
-		say "Cistim session kra.sk aj identitu zariadenia (SC_NEW_IDENTITY=1)..."
-	else
-		say "Cistim session kra.sk (identita zariadenia sa prenasa)..."
-	fi
+	say "Cistim session kra.sk (identita zariadenia sa prenasa nedotknuta)..."
 
 	_tmp="$WORK_DIR/sc-clean.xml"
 	# shellcheck disable=SC2086
-	if run_py "$PY_STRIP_SETTINGS" $_ids < "$_scf" > "$_tmp" 2>"$WORK_DIR/sc-removed.txt"; then
+	if run_py "$PY_STRIP_SETTINGS" $SC_KRASKA_SESSION_IDS < "$_scf" > "$_tmp" 2>"$WORK_DIR/sc-removed.txt"; then
 		if [ -s "$_tmp" ]; then
 			cp "$_tmp" "$_scf"
 			_rm=$(tr -d '\n' < "$WORK_DIR/sc-removed.txt")
 			[ -n "$_rm" ] && dim "  odstranene: $_rm"
-			if [ -n "${SC_NEW_IDENTITY:-}" ]; then
-				ok "Mac sa voci Stream Cinema tvari ako nove zariadenie."
-				warn "Toto ma zmysel len ak chces Pi a Mac pouzivat NEZAVISLE."
-			else
-				ok "Mac sa voci Stream Cinema tvari ako to iste zariadenie ako Pi."
-				dim "  (chces radsej samostatne zariadenie? SC_NEW_IDENTITY=1 $0 sync)"
-			fi
+			ok "Do kra.sk sa doplnok prihlasi nanovo menom a heslom."
 		fi
 	else
 		warn "Cistenie zlyhalo - Stream Cinema sa do kra.sk aj tak prihlasi nanovo."
 		warn "Ak by robil problemy, zmaz v jeho nastaveniach kraska.token a kraska.chsum."
 	fi
+}
+
+# ------------------------------------------------------------ uuid ---------
+#
+# Zaloha je ZAMERNE mimo Kodi profilu. Profil sa pri kazdom 'sync' prepisuje
+# a da sa zmazat aj preinstalaciou Kodi - uuid by sa tym stratilo navzdy,
+# lebo doplnok si vtedy vyrobi nove a stare uz nikde nie je.
+
+SC_UUID_DIR="${SC_UUID_DIR:-$HOME/Library/Application Support/kodi-mac-clone}"
+SC_UUID_FILE="$SC_UUID_DIR/stream-cinema-uuid.txt"
+SC_UUID_HISTORY="$SC_UUID_DIR/stream-cinema-uuid.history"
+
+sc_uuid_backup() {
+	# sc_uuid_backup <uuid> <odkial>
+	_u="$1"; _src="${2:-?}"
+	[ -n "$_u" ] || return 1
+
+	mkdir -p "$SC_UUID_DIR" || return 1
+
+	_prev=''
+	[ -f "$SC_UUID_FILE" ] && _prev=$(tr -d '\r\n' < "$SC_UUID_FILE")
+
+	printf '%s\n' "$_u" > "$SC_UUID_FILE"
+	chmod 600 "$SC_UUID_FILE" 2>/dev/null || true
+
+	if [ "$_prev" != "$_u" ]; then
+		printf '%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_u" "$_src" >> "$SC_UUID_HISTORY"
+		chmod 600 "$SC_UUID_HISTORY" 2>/dev/null || true
+		if [ -n "$_prev" ]; then
+			warn "uuid sa ZMENILO oproti zalohe:"
+			dim  "    predtym: $_prev"
+			dim  "    teraz  : $_u"
+			dim  "  historia: $SC_UUID_HISTORY"
+		else
+			ok "uuid zazalohovane: $SC_UUID_FILE"
+		fi
+	fi
+	return 0
+}
+
+sc_uuid_backed_up() {
+	[ -f "$SC_UUID_FILE" ] || return 1
+	tr -d '\r\n' < "$SC_UUID_FILE"
+}
+
+pi_sc_settings_path() {
+	printf '%s' "$PI_KODI_HOME/userdata/addon_data/$SC_ADDON_ID/settings.xml"
+}
+
+mac_sc_settings_path() {
+	printf '%s' "$MAC_KODI_HOME/userdata/addon_data/$SC_ADDON_ID/settings.xml"
+}
+
+sc_uuid_pi() {
+	read_settings "$(pi_sc_settings_path)" 'system.uuid' 2>/dev/null \
+		| awk -F'\t' '$1=="system.uuid" {print $2}'
+}
+
+sc_uuid_mac() {
+	_f=$(mac_sc_settings_path)
+	[ -f "$_f" ] || return 0
+	run_py "$PY_READ_SETTING" 'system.uuid' < "$_f" 2>/dev/null \
+		| awk -F'\t' '$1=="system.uuid" {print $2}'
+}
+
+# Zapise na Mac uuid (a k nemu patriaci token) presne tak, ako je na Pi.
+sc_uuid_enforce() {
+	_f=$(mac_sc_settings_path)
+
+	_pi=$(sc_uuid_pi)
+	if [ -z "$_pi" ]; then
+		warn "Na Pi nie je vyplnene system.uuid - nemam co prenasat."
+		warn "Spusti raz Stream Cinema na Pi, aby si ho vyrobilo, a zopakuj to."
+		_bk=$(sc_uuid_backed_up || true)
+		if [ -n "$_bk" ]; then
+			dim "  (v zalohe mam $_bk - zapisat sa da cez: $0 uuid restore)"
+		fi
+		return 1
+	fi
+
+	# Zalohuj hned, este pred akymkolvek zapisom.
+	sc_uuid_backup "$_pi" "Pi:$PI_HOST" || warn "Zalohu uuid sa nepodarilo ulozit."
+
+	if [ ! -f "$_f" ]; then
+		warn "Na Macu este nie su nastavenia Stream Cinema - najprv spusti 'sync'."
+		return 1
+	fi
+
+	_mac=$(sc_uuid_mac)
+	if [ "$_mac" = "$_pi" ]; then
+		ok "system.uuid na Macu sedi s Pi: $_pi"
+		return 0
+	fi
+
+	if [ -n "$_mac" ]; then
+		warn "system.uuid na Macu je INY ako na Pi:"
+		dim  "    Pi  : $_pi"
+		dim  "    Mac : $_mac"
+	else
+		warn "system.uuid na Macu chyba."
+	fi
+
+	if mac_kodi_running; then
+		warn "Kodi na Macu bezi - zapis by prepisalo pri ukonceni."
+		mac_kodi_stop
+	fi
+
+	say "Zapisujem na Mac uuid z Pi..."
+	_tmp="$WORK_DIR/sc-uuid.xml"
+	if ! run_py "$PY_SET_SETTINGS" 'system.uuid' "$_pi" < "$_f" > "$_tmp" || [ ! -s "$_tmp" ]; then
+		err "Zapis system.uuid zlyhal."
+		return 1
+	fi
+	cp "$_tmp" "$_f"
+
+	_check=$(sc_uuid_mac)
+	if [ "$_check" = "$_pi" ]; then
+		ok "system.uuid na Macu je teraz: $_pi"
+		return 0
+	fi
+	err "Overenie zlyhalo - na Macu je stale '$_check'."
+	return 1
+}
+
+# Zapise na Mac konkretne uuid (pouziva sa pri 'restore').
+sc_uuid_write() {
+	_u="$1"
+	_f=$(mac_sc_settings_path)
+	[ -f "$_f" ] || die "Na Macu este nie su nastavenia Stream Cinema - spusti 'sync'."
+	mac_kodi_running && mac_kodi_stop
+	_tmp="$WORK_DIR/sc-uuid.xml"
+	run_py "$PY_SET_SETTINGS" 'system.uuid' "$_u" < "$_f" > "$_tmp" && [ -s "$_tmp" ] \
+		|| die "Zapis system.uuid zlyhal."
+	cp "$_tmp" "$_f"
+	[ "$(sc_uuid_mac)" = "$_u" ] || die "Overenie zlyhalo."
+	ok "system.uuid na Macu je teraz: $_u"
+}
+
+cmd_uuid_show() {
+	_pi=''
+	if resolve_pi_host >/dev/null 2>&1; then
+		_pi=$(sc_uuid_pi)
+	fi
+	_mac=$(sc_uuid_mac || true)
+	_bk=$(sc_uuid_backed_up || true)
+
+	say "system.uuid pre Stream Cinema"
+	printf '  Pi     : %s\n' "${_pi:-${C_YEL}nedostupne alebo nevyplnene${C_OFF}}"
+	printf '  Mac    : %s\n' "${_mac:-${C_YEL}nevyplnene${C_OFF}}"
+	printf '  Zaloha : %s\n' "${_bk:-${C_YEL}ziadna${C_OFF}}"
+	dim "           $SC_UUID_FILE"
+
+	if [ -n "$_pi" ]; then
+		echo
+		say "Polia identity voci Stream Cinema"
+		sc_identity_compare
+	fi
+
+	if [ -n "$_pi" ] && [ -n "$_mac" ] && [ "$_pi" != "$_mac" ]; then
+		echo
+		warn "Pi a Mac maju INE uuid. Zrovnaj to:  $0 uuid"
+	fi
+	if [ -f "$SC_UUID_HISTORY" ]; then
+		echo
+		dim "Historia zmien:"
+		sed 's/^/  /' "$SC_UUID_HISTORY" | tail -n 10
+	fi
+}
+
+cmd_uuid_restore() {
+	_bk=$(sc_uuid_backed_up || true)
+	[ -n "$_bk" ] || die "Ziadna zaloha uuid ($SC_UUID_FILE)."
+	say "Zapisujem na Mac uuid zo zalohy..."
+	sc_uuid_write "$_bk"
+}
+
+cmd_uuid() {
+	case "${1:-}" in
+		show)    cmd_uuid_show ;;
+		restore) cmd_uuid_restore ;;
+		'')      require_pi; sc_uuid_enforce ;;
+		*)       die "Pouzitie: $0 uuid [show|restore]" ;;
+	esac
 }
 
 # Nastavenia, ktore ukazuju na cesty z Raspberry, na Macu neexistuju.
@@ -1005,6 +1245,9 @@ usage() {
 	  install     nainstaluje na Mac rovnaku verziu Kodi ako ma Pi
 	  sync        prenesie doplnky a nastavenia z Pi na Mac
 	  all         info + install + sync
+	  uuid        zrovna system.uuid na Macu s tym na Pi (a zalohuje ho)
+	  uuid show   ukaze uuid na Pi, na Macu a v zalohe
+	  uuid restore  zapise na Mac uuid zo zalohy (ked je Pi nedostupne)
 
 	  install-guard    strazca: ked na Macu nabehne Kodi, vypne Kodi na Pi
 	  uninstall-guard  vypne strazcu
@@ -1015,8 +1258,8 @@ usage() {
 	  PI_USER          pouzivatel na Pi (default: root)
 	  KODI_MAJOR       vynuti verziu Kodi pri 'install' (napr. 21)
 	  SKIP_THUMBNAILS  pri 'sync' neprenasa cache obrazkov
-	  SC_NEW_IDENTITY  Mac bude voci Stream Cinema samostatne zariadenie
-	                   (standardne sa tvari ako to iste, co Pi)
+	  SC_UUID_DIR      kam sa zalohuje system.uuid
+	                   (default: ~/Library/Application Support/kodi-mac-clone)
 	  ASSUME_YES       neptat sa na potvrdenia
 
 	Pi a Mac nesmu mat Kodi zapnute naraz - na prepinanie sluzi
@@ -1031,6 +1274,7 @@ case "${1:-}" in
 	install)         cmd_install ;;
 	sync)            cmd_sync ;;
 	all)             cmd_all ;;
+	uuid)            shift; cmd_uuid "$@" ;;
 	install-guard)   cmd_install_guard ;;
 	uninstall-guard) cmd_uninstall_guard ;;
 	guard-status)    cmd_guard_status ;;
