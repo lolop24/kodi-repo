@@ -175,21 +175,48 @@ verzii Kodi sedia aj nazvy suborov, takze nebezi ziadna migracia schemy.
 | `Database/Addons*.db` | Kodi z nej pri prvom starte **vymaze** vsetky doplnky, ktore na Macu nie su — vratane repozitarov a ich cache — a naopak nechala by vypnute tie, co mali na Pi `enabled=0` |
 | `Database/TV*.db`, `Epg*.db` | patria PVR doplnkom, ktore na Macu nebudu |
 | z `guisettings.xml`: `audiooutput.*`, `videoscreen.*`, `window.*`, `services.*`, `powermanagement.*`, `videoplayer.use*` | viazane na hardver a siet Raspberry |
-| zo Stream Cinema: `kraska.token`, `kraska.chsum`, `kra_token`, `kra_chsum`, `ws_token`, `system.auth_token*`, `system.uuid` | session patri stroju, ktory ju vyrobil |
+| zo Stream Cinema: `kraska.token`, `kraska.chsum`, `kra_token`, `kra_chsum`, `ws_token` | session kra.sk patri stroju, ktory ju vyrobil |
 
-### Session Stream Cinema sa cisti zamerne
+### Co Stream Cinema posiela na server
 
-Po prenesení `addon_data` sa zo `settings.xml` Stream Cinema odstrania tokeny,
-kontrolne sucty a `system.uuid` — **meno a heslo ostavaju**. Dovody:
+Zistene citanim kodu, ktory tieto nastavenia pouziva:
 
-- Doplnok si po prihlaseni menom a heslom vyrobi vlastny token. Ked ziadny
-  nenajde, spravi cisty login — co je presne to, co chceme.
-- `kraska.chsum` sa aj tak nikdy netrafi: doplnok do hashu zapeka Python
-  `repr` bajtov, takze zvonka vypocitana hodnota vzdy nesedi a doplnok ju
-  zahodi. Prenasat ju nema zmysel.
-- `system.uuid` je **lokalne vygenerovane id zariadenia**. Keby ho mali Pi aj
-  Mac rovnake, tvarili by sa navonok ako jedno zariadenie. Bez neho si ho
-  doplnok pri prvom spusteni vyrobi vlastne.
+| Kam | Co ide |
+|---|---|
+| `GET stream-cinema.online/kodi…` | hlavicka `X-Uuid: <system.uuid>`, to iste este raz v query ako `uid=`, hlavicka `X-AUTH-TOKEN: <system.auth_token>`, verzia doplnku, jazyk a **id aktivneho skinu** |
+| `POST api.kra.sk/api/user/login` | `{"data":{"username": kraska.user, "password": kraska.pass}}` — heslo **v citatelnom tvare** (v tele HTTPS, bez hashu) |
+| `POST api.kra.sk/api/file/download` | `session_id` (`kraska.token`) + `ident` prave prehravaneho suboru |
+| `wss://ws.stream-cinema.online` | trvale otvoreny socket, identifikovany cookie `uid=<system.uuid>` |
+
+Do `stream-cinema.online` sa **neposiela** ziadny kra.sk token — tie dva svety
+su oddelene.
+
+### Identita zariadenia sa prenasa (zamerne)
+
+`system.uuid` je nahodne vygenerovane id instalacie a `system.auth_token` je
+32-znakovy token, ktory si server vydava **vymenou prave za to uuid**. Patria
+k sebe. Ked by Mac dostal nove uuid, ale prevzal stary token, vznikne
+nesuladna dvojica a doplnok vie skoncit modalnym oknom:
+
+> „Váš AUTH-TOKEN je neplatný. V následujícím menu vyberte existující token"
+
+Kedze Pi a Mac tak ci tak **nikdy nebezia naraz**, cistejsie je tvarit sa
+navonok ako jedno zariadenie, ktore sa presuva medzi strojmi. Preto sa
+`system.uuid` aj `system.auth_token*` prenasaju.
+
+Ak by si niekedy chcel z Macu naozaj **samostatne** zariadenie:
+
+```sh
+SC_NEW_IDENTITY=1 ./kodi-mac-clone.sh sync
+```
+
+Vtedy sa identita zmaze a doplnok si na Macu vyrobi vlastnu. Ma to zmysel iba
+vtedy, ak Pi a Mac chces pouzivat nezavisle.
+
+Session kra.sk (`kraska.token`, `kraska.chsum`) sa maze **vzdy** — doplnok sa
+prihlasi menom a heslom nanovo. `kraska.chsum` sa navyse zvonka nikdy netrafi:
+doplnok do hashu zapeka Python `repr` bajtov, takze vypocitana hodnota vzdy
+nesedi a doplnok ju zahodi.
 
 Triedenie doplnkov robi rovnaka logika, aku pouziva samotne Kodi
 (`PlatformSupportsAddon`): na macOS prejdu len tokeny `all`, `osx` a podla

@@ -675,32 +675,53 @@ sys.stderr.write("%s\n" % " ".join(sorted(set(removed))))
 sys.stdout.buffer.write(ET.tostring(root, encoding="utf-8", xml_declaration=True))
 '
 
-# Session stav Stream Cinema sa NEPRENASA - patri tomu stroju, ktory ho
-# vyrobil. Doplnok si po prihlaseni menom a heslom vyrobi vlastny.
-#   *token, *chsum  = session id a lokalna kontrolna suma
-#   system.uuid     = lokalne vygenerovane id zariadenia; keby ho mali oba
-#                     stroje rovnake, tvaria sa navonok ako jedno zariadenie
-SC_SESSION_IDS='kraska.token kraska.chsum kra_token kra_chsum ws_token system.auth_token system.auth_token_updated system.uuid'
+# Session kra.sk sa NEPRENASA - vzdy. Doplnok si po prihlaseni menom a heslom
+# vyrobi novu; `kraska.chsum` je len lokalna kontrolna suma nad udajmi a zvonka
+# sa aj tak neda spravne vypocitat.
+SC_KRASKA_SESSION_IDS='kraska.token kraska.chsum kra_token kra_chsum ws_token'
+
+# Identita zariadenia voci stream-cinema.online. NEPRENASA sa iba vtedy, ked
+# chces mat z Macu naozaj druhe, samostatne zariadenie (SC_NEW_IDENTITY=1).
+#
+# Standardne sa PRENASA, a to zamerne. Doplnok posiela `system.uuid` v hlavicke
+# X-Uuid aj v query ako uid=, a `system.auth_token` v X-AUTH-TOKEN. Tie dve
+# patria k sebe: token si server vydava vymenou za konkretne uuid. Ked Mac
+# dostane nove uuid, ale prevezme stary token, vznikne nesuladna dvojica a
+# doplnok vie skoncit modalnym oknom "Vas AUTH-TOKEN je neplatny".
+# Kedze Pi a Mac aj tak nikdy nebezia naraz, cistejsie je tvarit sa navonok
+# ako JEDNO zariadenie, ktore sa presuva medzi strojmi.
+SC_DEVICE_IDS='system.uuid system.auth_token system.auth_tokens system.auth_token_updated'
 
 scrub_sc_session() {
 	_scf="$MAC_KODI_HOME/userdata/addon_data/$SC_ADDON_ID/settings.xml"
 	[ -f "$_scf" ] || return 0
 
-	say "Cistim prenesenu session Stream Cinema (meno a heslo ostavaju)..."
+	_ids="$SC_KRASKA_SESSION_IDS"
+	if [ -n "${SC_NEW_IDENTITY:-}" ]; then
+		_ids="$_ids $SC_DEVICE_IDS"
+		say "Cistim session kra.sk aj identitu zariadenia (SC_NEW_IDENTITY=1)..."
+	else
+		say "Cistim session kra.sk (identita zariadenia sa prenasa)..."
+	fi
+
 	_tmp="$WORK_DIR/sc-clean.xml"
 	# shellcheck disable=SC2086
-	if run_py "$PY_STRIP_SETTINGS" $SC_SESSION_IDS < "$_scf" > "$_tmp" 2>"$WORK_DIR/sc-removed.txt"; then
+	if run_py "$PY_STRIP_SETTINGS" $_ids < "$_scf" > "$_tmp" 2>"$WORK_DIR/sc-removed.txt"; then
 		if [ -s "$_tmp" ]; then
 			cp "$_tmp" "$_scf"
 			_rm=$(tr -d '\n' < "$WORK_DIR/sc-removed.txt")
-			if [ -n "$_rm" ]; then
-				dim "  odstranene: $_rm"
+			[ -n "$_rm" ] && dim "  odstranene: $_rm"
+			if [ -n "${SC_NEW_IDENTITY:-}" ]; then
+				ok "Mac sa voci Stream Cinema tvari ako nove zariadenie."
+				warn "Toto ma zmysel len ak chces Pi a Mac pouzivat NEZAVISLE."
+			else
+				ok "Mac sa voci Stream Cinema tvari ako to iste zariadenie ako Pi."
+				dim "  (chces radsej samostatne zariadenie? SC_NEW_IDENTITY=1 $0 sync)"
 			fi
-			ok "Doplnok sa na Macu prihlasi nanovo a vyrobi si vlastne id zariadenia."
 		fi
 	else
-		warn "Session sa nepodarilo vycistit - Stream Cinema sa aj tak prihlasi nanovo,"
-		warn "ak by robil problemy, zmaz v jeho nastaveniach token a chsum."
+		warn "Cistenie zlyhalo - Stream Cinema sa do kra.sk aj tak prihlasi nanovo."
+		warn "Ak by robil problemy, zmaz v jeho nastaveniach kraska.token a kraska.chsum."
 	fi
 }
 
@@ -994,6 +1015,8 @@ usage() {
 	  PI_USER          pouzivatel na Pi (default: root)
 	  KODI_MAJOR       vynuti verziu Kodi pri 'install' (napr. 21)
 	  SKIP_THUMBNAILS  pri 'sync' neprenasa cache obrazkov
+	  SC_NEW_IDENTITY  Mac bude voci Stream Cinema samostatne zariadenie
+	                   (standardne sa tvari ako to iste, co Pi)
 	  ASSUME_YES       neptat sa na potvrdenia
 
 	Pi a Mac nesmu mat Kodi zapnute naraz - na prepinanie sluzi
