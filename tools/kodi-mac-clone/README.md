@@ -175,6 +175,21 @@ verzii Kodi sedia aj nazvy suborov, takze nebezi ziadna migracia schemy.
 | `Database/Addons*.db` | Kodi z nej pri prvom starte **vymaze** vsetky doplnky, ktore na Macu nie su — vratane repozitarov a ich cache — a naopak nechala by vypnute tie, co mali na Pi `enabled=0` |
 | `Database/TV*.db`, `Epg*.db` | patria PVR doplnkom, ktore na Macu nebudu |
 | z `guisettings.xml`: `audiooutput.*`, `videoscreen.*`, `window.*`, `services.*`, `powermanagement.*`, `videoplayer.use*` | viazane na hardver a siet Raspberry |
+| zo Stream Cinema: `kraska.token`, `kraska.chsum`, `kra_token`, `kra_chsum`, `ws_token`, `system.auth_token*`, `system.uuid` | session patri stroju, ktory ju vyrobil |
+
+### Session Stream Cinema sa cisti zamerne
+
+Po prenesení `addon_data` sa zo `settings.xml` Stream Cinema odstrania tokeny,
+kontrolne sucty a `system.uuid` — **meno a heslo ostavaju**. Dovody:
+
+- Doplnok si po prihlaseni menom a heslom vyrobi vlastny token. Ked ziadny
+  nenajde, spravi cisty login — co je presne to, co chceme.
+- `kraska.chsum` sa aj tak nikdy netrafi: doplnok do hashu zapeka Python
+  `repr` bajtov, takze zvonka vypocitana hodnota vzdy nesedi a doplnok ju
+  zahodi. Prenasat ju nema zmysel.
+- `system.uuid` je **lokalne vygenerovane id zariadenia**. Keby ho mali Pi aj
+  Mac rovnake, tvarili by sa navonok ako jedno zariadenie. Bez neho si ho
+  doplnok pri prvom spusteni vyrobi vlastne.
 
 Triedenie doplnkov robi rovnaka logika, aku pouziva samotne Kodi
 (`PlatformSupportsAddon`): na macOS prejdu len tokeny `all`, `osx` a podla
@@ -200,9 +215,8 @@ v subore ostane zla hodnota navzdy.
 
 ## 6. Prepinanie Pi ↔ Mac
 
-Stream Cinema / Webshare ucet znesie iba jedno prihlasene zariadenie naraz.
-Preto sa Kodi nespusta rucne, ale cez prepinac — ten druhe zariadenie najprv
-vypne a az potom to zvolene zapne:
+Prepinac spusta Kodi tak, ze druhe zariadenie najprv vypne a az potom to
+zvolene zapne, takze nikdy nebezia obe naraz:
 
 ```sh
 ./kodi-switch.sh status   # kde co bezi
@@ -232,6 +246,31 @@ Potom uz len `kodi-mac` / `kodi-pi`.
 > `Restart=` je iba `systemctl stop`. Skript navyse caka, kym unit naozaj
 > prejde do `inactive` — `systemctl stop` sa vracia skor, nez Kodi doflushuje
 > `guisettings.xml` a databazy (`TimeoutStopSec=30`).
+
+### Musia byt naozaj vylucne?
+
+Pravdepodobne nie. Pri overovani sa nepodarilo najst nic, co by to vynucovalo:
+
+- V doplnku Stream Cinema **neexistuje ziadna hlaska** typu „ucet je prihlaseny
+  inde". Jedine hlasky k uctu su zle udaje, ziadne predplatne a maly pocet dni.
+- FAQ kra.sk na otazku „Z kolkych zariadeni mozem naraz pristupovat k uctu?"
+  uvadza pristup k vlastnym suborom bez obmedzenia; obmedzenie 2 IP adries
+  naraz a 10 spojeni na IP sa tyka cudzich zdielanych suborov — a vyslovne
+  spomina, ze v jednej domacnosti na jednej IP viac zariadeni vadit nema.
+  Pi aj Mac su za rovnakou verejnou IP, cize sa pocitaju ako jedna.
+- Doplnok sa pri kazdom starte Kodi prihlasuje nanovo a vyrobi si novy
+  `session_id`. Aj keby server nejaku session zneplatnil, doplnok si token
+  zahodi a prihlasi sa znova — navonok by to nebolo vidiet.
+
+Toto je zistene z FAQ a zo zdrojakov doplnku, nie odskusane na tvojom ucte,
+takze to ber ako silnu indiciu, nie ako zaruku. Prepinac je tu tak ci tak a
+funguje — ak ho chces, pouzivaj ho; ak zistis, ze obmedzenie neplati, mozes
+Kodi na Macu spustat aj priamo a `kodi-switch.sh` pouzivat len na prehlad
+(`status`).
+
+> Podmienky kra.sk si vyhradzuju pravo blokovat ucty zdielane viacerymi
+> ludmi mimo jednej domacnosti. Dve tvoje vlastne zariadenia doma su presne
+> ten pripad, ktory FAQ oznacuje za v poriadku.
 
 ---
 
@@ -265,5 +304,12 @@ Znamena to, ze `lookandfeel.skin` sa zapisal skor, nez bol skin zapnuty. Zapni
 skin v **Doplnky → Moje doplnky → Vzhlady**, potom pusti `sync` este raz —
 alebo skin proste nastav rucne v **Nastavenia → Rozhranie → Vzhlad**.
 
-**Stream Cinema hlasi, ze ucet je prihlaseny inde**
-Bezia obe Kodi naraz. `./kodi-switch.sh status` a potom `mac` alebo `pi`.
+**Stream Cinema nechce prihlasit**
+Vypni Kodi na Pi (`./kodi-switch.sh off`), spusti `creds` a porovnaj, ci meno
+a heslo sedia s tym, co mas na Macu v nastaveniach doplnku. Kodi zapisuje
+nastavenia az pri ukonceni, takze pri beziacom Kodi mozes citat stare hodnoty.
+
+**Mas na Pi viac Kodi profilov**
+Prenasa sa iba hlavny profil. Nastavenia dalsich profilov su na Pi v
+`userdata/profiles/<meno>/addon_data/` — tie si prenes rucne. Skript ta na to
+pri `sync` upozorni.

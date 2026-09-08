@@ -535,6 +535,13 @@ cmd_sync() {
 		"$MAC_KODI_HOME/userdata/addon_data/" \
 		|| warn "addon_data sa nepodarilo preniest cele."
 
+	if pi_ssh_quiet "test -d $PI_KODI_HOME/userdata/profiles"; then
+		warn "Na Pi su viacere Kodi profily (userdata/profiles/)."
+		warn "Prenasam len hlavny profil - ostatne si prenes rucne."
+	fi
+
+	scrub_sc_session
+
 	# --------------------------------------------------- ostatne subory ----
 	say "Prenasam zdroje, oblubene a databazu kniznice..."
 	for _f in $PORTABLE_USERDATA; do
@@ -647,6 +654,53 @@ enable_copied_addons() {
 	fi
 	if [ "$_on" = '0' ]; then
 		warn "Nezapol sa ziadny - zapni ich rucne: Doplnky -> Moje doplnky."
+	fi
+}
+
+# Odstrani <setting> s danymi id. XML cita zo stdin, vysledok pise na stdout.
+PY_STRIP_SETTINGS='
+import sys, xml.etree.ElementTree as ET
+targets = set(sys.argv[1:])
+data = sys.stdin.buffer.read()
+if not data.strip():
+    sys.exit(3)
+root = ET.fromstring(data)
+removed = []
+for parent in root.iter():
+    for child in list(parent):
+        if child.tag == "setting" and child.get("id") in targets:
+            parent.remove(child)
+            removed.append(child.get("id"))
+sys.stderr.write("%s\n" % " ".join(sorted(set(removed))))
+sys.stdout.buffer.write(ET.tostring(root, encoding="utf-8", xml_declaration=True))
+'
+
+# Session stav Stream Cinema sa NEPRENASA - patri tomu stroju, ktory ho
+# vyrobil. Doplnok si po prihlaseni menom a heslom vyrobi vlastny.
+#   *token, *chsum  = session id a lokalna kontrolna suma
+#   system.uuid     = lokalne vygenerovane id zariadenia; keby ho mali oba
+#                     stroje rovnake, tvaria sa navonok ako jedno zariadenie
+SC_SESSION_IDS='kraska.token kraska.chsum kra_token kra_chsum ws_token system.auth_token system.auth_token_updated system.uuid'
+
+scrub_sc_session() {
+	_scf="$MAC_KODI_HOME/userdata/addon_data/$SC_ADDON_ID/settings.xml"
+	[ -f "$_scf" ] || return 0
+
+	say "Cistim prenesenu session Stream Cinema (meno a heslo ostavaju)..."
+	_tmp="$WORK_DIR/sc-clean.xml"
+	# shellcheck disable=SC2086
+	if run_py "$PY_STRIP_SETTINGS" $SC_SESSION_IDS < "$_scf" > "$_tmp" 2>"$WORK_DIR/sc-removed.txt"; then
+		if [ -s "$_tmp" ]; then
+			cp "$_tmp" "$_scf"
+			_rm=$(tr -d '\n' < "$WORK_DIR/sc-removed.txt")
+			if [ -n "$_rm" ]; then
+				dim "  odstranene: $_rm"
+			fi
+			ok "Doplnok sa na Macu prihlasi nanovo a vyrobi si vlastne id zariadenia."
+		fi
+	else
+		warn "Session sa nepodarilo vycistit - Stream Cinema sa aj tak prihlasi nanovo,"
+		warn "ak by robil problemy, zmaz v jeho nastaveniach token a chsum."
 	fi
 }
 
