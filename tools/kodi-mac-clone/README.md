@@ -247,30 +247,32 @@ Potom uz len `kodi-mac` / `kodi-pi`.
 > prejde do `inactive` — `systemctl stop` sa vracia skor, nez Kodi doflushuje
 > `guisettings.xml` a databazy (`TimeoutStopSec=30`).
 
-### Musia byt naozaj vylucne?
+### Strazca — vylucnost aj bez prepinaca
 
-Pravdepodobne nie. Pri overovani sa nepodarilo najst nic, co by to vynucovalo:
+Prepinac funguje len vtedy, ked ho pouzijes. Ak Kodi spustis z Docku alebo
+Finderu, obide sa. Preto je tu strazca:
 
-- V doplnku Stream Cinema **neexistuje ziadna hlaska** typu „ucet je prihlaseny
-  inde". Jedine hlasky k uctu su zle udaje, ziadne predplatne a maly pocet dni.
-- FAQ kra.sk na otazku „Z kolkych zariadeni mozem naraz pristupovat k uctu?"
-  uvadza pristup k vlastnym suborom bez obmedzenia; obmedzenie 2 IP adries
-  naraz a 10 spojeni na IP sa tyka cudzich zdielanych suborov — a vyslovne
-  spomina, ze v jednej domacnosti na jednej IP viac zariadeni vadit nema.
-  Pi aj Mac su za rovnakou verejnou IP, cize sa pocitaju ako jedna.
-- Doplnok sa pri kazdom starte Kodi prihlasuje nanovo a vyrobi si novy
-  `session_id`. Aj keby server nejaku session zneplatnil, doplnok si token
-  zahodi a prihlasi sa znova — navonok by to nebolo vidiet.
+```sh
+./kodi-mac-clone.sh install-guard     # zapne
+./kodi-mac-clone.sh guard-status      # ci bezi + poslednych par riadkov logu
+./kodi-mac-clone.sh uninstall-guard   # vypne
+```
 
-Toto je zistene z FAQ a zo zdrojakov doplnku, nie odskusane na tvojom ucte,
-takze to ber ako silnu indiciu, nie ako zaruku. Prepinac je tu tak ci tak a
-funguje — ak ho chces, pouzivaj ho; ak zistis, ze obmedzenie neplati, mozes
-Kodi na Macu spustat aj priamo a `kodi-switch.sh` pouzivat len na prehlad
-(`status`).
+Nainstaluje sa ako launchd agent (`~/Library/LaunchAgents/lol.42po.kodi-guard.plist`)
+a robi toto:
 
-> Podmienky kra.sk si vyhradzuju pravo blokovat ucty zdielane viacerymi
-> ludmi mimo jednej domacnosti. Dve tvoje vlastne zariadenia doma su presne
-> ten pripad, ktory FAQ oznacuje za v poriadku.
+- kazdych 5 s sa lokalne pozrie (`pgrep`, ziadna siet), ci na Macu bezi Kodi
+- ked Kodi na Macu **nabehne**, hned vypne Kodi na Pi
+- kym Kodi na Macu bezi, kazdych 60 s preveri aj Pi — takze ked sa Pi
+  medzitym restartuje a Kodi tam nabehne, zase ho vypne
+- ked sa Pi neda dosiahnut alebo vypnut, **napise ti to notifikaciou** a zapise
+  do `~/Library/Logs/kodi-guard.log`
+
+Kodi na Macu strazca **nikdy nezabija** — vypinat ti film uprostred by bolo
+horsie ako problem, ktory riesi.
+
+A z druhej strany: `./kodi-switch.sh mac` odmietne spustit Kodi na Macu, ked je
+Pi nedostupne, lebo vtedy sa neda overit, ze tam Kodi nebezi.
 
 ---
 

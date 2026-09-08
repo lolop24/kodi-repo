@@ -865,6 +865,94 @@ sync_guisettings() {
 	fi
 }
 
+# ================================================================ guard =====
+
+GUARD_LABEL='lol.42po.kodi-guard'
+GUARD_PLIST="$HOME/Library/LaunchAgents/$GUARD_LABEL.plist"
+GUARD_LOG="$HOME/Library/Logs/kodi-guard.log"
+
+cmd_install_guard() {
+	[ "$(uname -s)" = 'Darwin' ] || die "Tento prikaz sa spusta na macOS."
+	require_pi
+
+	[ -x "$SCRIPT_DIR/kodi-guard.sh" ] || chmod +x "$SCRIPT_DIR/kodi-guard.sh"
+
+	mkdir -p "$HOME/Library/LaunchAgents" "$(dirname "$GUARD_LOG")"
+
+	say "Instalujem strazcu vylucnosti..."
+	cat > "$GUARD_PLIST" <<-PLIST
+	<?xml version="1.0" encoding="UTF-8"?>
+	<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+	<plist version="1.0">
+	<dict>
+	    <key>Label</key>
+	    <string>$GUARD_LABEL</string>
+	    <key>ProgramArguments</key>
+	    <array>
+	        <string>/bin/bash</string>
+	        <string>$SCRIPT_DIR/kodi-guard.sh</string>
+	        <string>run</string>
+	    </array>
+	    <key>EnvironmentVariables</key>
+	    <dict>
+	        <key>PI_HOST</key>
+	        <string>$PI_HOST</string>
+	        <key>PI_USER</key>
+	        <string>$PI_USER</string>
+	        <key>PI_PORT</key>
+	        <string>$PI_PORT</string>
+	        <key>NO_COLOR</key>
+	        <string>1</string>
+	    </dict>
+	    <key>RunAtLoad</key>
+	    <true/>
+	    <key>KeepAlive</key>
+	    <true/>
+	    <key>StandardOutPath</key>
+	    <string>$GUARD_LOG</string>
+	    <key>StandardErrorPath</key>
+	    <string>$GUARD_LOG</string>
+	</dict>
+	</plist>
+	PLIST
+
+	launchctl bootout "gui/$(id -u)/$GUARD_LABEL" >/dev/null 2>&1 || true
+	if launchctl bootstrap "gui/$(id -u)" "$GUARD_PLIST" 2>/dev/null; then
+		ok "Strazca bezi."
+	elif launchctl load "$GUARD_PLIST" 2>/dev/null; then
+		ok "Strazca bezi (starsim sposobom)."
+	else
+		die "launchctl odmietol nacitat $GUARD_PLIST"
+	fi
+
+	echo
+	dim "  Odteraz plati: ked na Macu nabehne Kodi, Kodi na Pi sa vypne -"
+	dim "  aj ked ho spustis z Docku a nie cez kodi-switch.sh."
+	dim "  Log: $GUARD_LOG"
+	dim "  Vypnut:  $0 uninstall-guard"
+}
+
+cmd_uninstall_guard() {
+	[ "$(uname -s)" = 'Darwin' ] || die "Tento prikaz sa spusta na macOS."
+	launchctl bootout "gui/$(id -u)/$GUARD_LABEL" >/dev/null 2>&1 \
+		|| launchctl unload "$GUARD_PLIST" >/dev/null 2>&1 || true
+	rm -f "$GUARD_PLIST"
+	ok "Strazca odinstalovany."
+}
+
+cmd_guard_status() {
+	if launchctl list 2>/dev/null | grep -q "$GUARD_LABEL"; then
+		ok "Strazca bezi."
+	else
+		warn "Strazca nebezi. Zapnes ho: $0 install-guard"
+	fi
+	if [ -f "$GUARD_LOG" ]; then
+		echo
+		dim "Poslednych 10 riadkov ($GUARD_LOG):"
+		tail -n 10 "$GUARD_LOG" | sed 's/^/  /'
+	fi
+}
+
 # ================================================================== all =====
 
 cmd_all() {
@@ -877,6 +965,9 @@ cmd_all() {
 	say "Hotovo."
 	dim "  Prihlasovacie udaje Stream Cinema:  $0 creds"
 	dim "  Prepinanie Pi <-> Mac:              ./kodi-switch.sh mac|pi|status"
+	echo
+	say "Este zapni strazcu, aby vylucnost platila aj pri spusteni z Docku:"
+	dim "  $0 install-guard"
 }
 
 # ================================================================ usage =====
@@ -894,6 +985,10 @@ usage() {
 	  sync        prenesie doplnky a nastavenia z Pi na Mac
 	  all         info + install + sync
 
+	  install-guard    strazca: ked na Macu nabehne Kodi, vypne Kodi na Pi
+	  uninstall-guard  vypne strazcu
+	  guard-status     ci strazca bezi + poslednych par riadkov logu
+
 	Premenne prostredia:
 	  PI_HOST          adresa Pi (napr. 192.168.1.50 alebo libreelec.local)
 	  PI_USER          pouzivatel na Pi (default: root)
@@ -907,12 +1002,15 @@ usage() {
 }
 
 case "${1:-}" in
-	setup-ssh) cmd_setup_ssh ;;
-	info)      cmd_info ;;
-	creds)     cmd_creds ;;
-	install)   cmd_install ;;
-	sync)      cmd_sync ;;
-	all)       cmd_all ;;
+	setup-ssh)       cmd_setup_ssh ;;
+	info)            cmd_info ;;
+	creds)           cmd_creds ;;
+	install)         cmd_install ;;
+	sync)            cmd_sync ;;
+	all)             cmd_all ;;
+	install-guard)   cmd_install_guard ;;
+	uninstall-guard) cmd_uninstall_guard ;;
+	guard-status)    cmd_guard_status ;;
 	-h|--help|help|'') usage ;;
-	*)         usage; exit 1 ;;
+	*)               usage; exit 1 ;;
 esac

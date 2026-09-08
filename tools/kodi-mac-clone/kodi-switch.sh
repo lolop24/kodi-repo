@@ -59,7 +59,15 @@ cmd_status() {
 }
 
 cmd_mac() {
-	require_pi
+	# Zamerne sa Kodi na Macu NESPUSTI, kym nevieme s istotou, ze na Pi je
+	# vypnute. Nedostupne Pi = neoverena vylucnost = nespustame.
+	if ! resolve_pi_host >/dev/null 2>&1; then
+		err "Pi je nedostupne, takze neviem overit, ci tam Kodi bezi."
+		err "Kodi na Macu preto nespustam - bezali by mozno obe naraz."
+		echo
+		dim "  Ak vies, ze Pi je vypnute, spusti Kodi rucne:  open -a Kodi"
+		exit 1
+	fi
 	if pi_kodi_running; then
 		pi_kodi_stop
 	else
