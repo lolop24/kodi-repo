@@ -29,9 +29,14 @@ mkdir -p "$WORK_DIR"
 
 cmd_setup_ssh() {
 	if [ -z "$PI_HOST" ]; then
-		printf 'Adresa Raspberry Pi (napr. 192.168.1.50 alebo libreelec.local): '
+		printf 'Adresa servera s Kodi (napr. 192.168.1.50): '
 		read -r PI_HOST
 		[ -n "$PI_HOST" ] || die "Bez adresy to nepojde."
+	fi
+	if [ -z "$PI_USER" ]; then
+		printf 'SSH meno [ubuntu]: '
+		read -r PI_USER
+		[ -n "$PI_USER" ] || PI_USER='ubuntu'
 	fi
 
 	if [ ! -f "$HOME/.ssh/id_ed25519.pub" ] && [ ! -f "$HOME/.ssh/id_rsa.pub" ]; then
@@ -51,14 +56,26 @@ cmd_setup_ssh() {
 			< "$_key" || die "Nepodarilo sa nahrat kluc."
 	fi
 
-	if pi_reachable; then
-		ok "Hotovo. Odteraz staci:  export PI_HOST=$PI_HOST"
+	pi_reachable || die "Kluc sa nahral, ale prihlasenie stale nejde."
+
+	ok "Prihlasenie bez hesla funguje."
+	echo
+	say "Zistujem, ako je Kodi na serveri nastavene..."
+	detect_pi_env || true
+	pi_env_summary
+
+	if [ -z "$PI_KODI_SERVICE" ]; then
 		echo
-		dim "Tip: pridaj si to natrvalo do ~/.zshrc:"
-		dim "  echo 'export PI_HOST=$PI_HOST' >> ~/.zshrc"
-	else
-		die "Kluc sa nahral, ale prihlasenie stale nejde."
+		warn "Kodi tam nebezi ako systemd sluzba, takze ho odtialto neviem"
+		warn "zapinat ani vypinat - a na tom stoji cela vylucnost Pi/Mac."
+		warn "Ak ho spustas inak (napr. z desktop session), povedz mi ako,"
+		warn "alebo nastav nazov unitu rucne:  export PI_KODI_SERVICE=nieco.service"
 	fi
+
+	echo
+	dim "Tip: uloz si to natrvalo do ~/.zshrc:"
+	dim "  echo 'export PI_HOST=$PI_HOST' >> ~/.zshrc"
+	dim "  echo 'export PI_USER=$PI_USER' >> ~/.zshrc"
 }
 
 # ================================================================= info =====
@@ -72,8 +89,21 @@ detect_pi_kodi_version() {
 
 	# 1) samotna binarka - funguje aj ked Kodi bezi, netreba GUI ani log.
 	#    Vypise: "Kodi Media Center 21.2 (21.2.0) Git:20240915-a1b2c3d4"
-	PI_KODI_VERSION=$(pi_ssh_quiet '/usr/lib/kodi/kodi.bin --version 2>/dev/null' \
-		| sed -n 's/^Kodi Media Center \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1 | tr -d '\r')
+	#    Cesta sa lisi: Ubuntu ma `kodi` v PATH, LibreELEC /usr/lib/kodi/kodi.bin.
+	PI_KODI_VERSION=$(pi_ssh_quiet '
+		for b in kodi /usr/lib/kodi/kodi.bin /usr/lib/*/kodi/kodi.bin \
+		         /usr/bin/kodi-standalone /usr/lib/kodi/kodi-x11 /usr/lib/kodi/kodi-gbm; do
+			command -v "$b" >/dev/null 2>&1 || [ -x "$b" ] || continue
+			out=$("$b" --version 2>/dev/null) || continue
+			[ -n "$out" ] && { printf "%s\n" "$out"; exit 0; }
+		done
+	' | sed -n 's/^Kodi Media Center \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1 | tr -d '\r')
+
+	# 1b) balickovy manazer (Ubuntu) - napr. "2:21.2+dfsg-1"
+	if [ -z "$PI_KODI_VERSION" ]; then
+		PI_KODI_VERSION=$(pi_ssh_quiet "dpkg-query -W -f='\${Version}' kodi 2>/dev/null" \
+			| sed -n 's/.*[:]\{0,1\}\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1 | tr -d '\r')
+	fi
 
 	# 2) hlavicka v kodi.log. Verzia obsahuje vnorene zatvorky:
 	#    "Starting Kodi (21.2 (21.2.0) Git:...). Platform: Linux ARM 64-bit"
@@ -87,9 +117,9 @@ detect_pi_kodi_version() {
 		done
 	fi
 
-	# 3) posledna moznost: odhad z verzie LibreELEC. Je to naozaj len odhad -
-	#    na nightly a cudzich buildoch nesedi, preto to aj povieme.
-	if [ -z "$PI_KODI_VERSION" ]; then
+	# 3) posledna moznost a IBA na LibreELEC: odhad z verzie distribucie.
+	#    Na Ubuntu to nedava zmysel - tam verzia systemu o Kodi nehovori nic.
+	if [ -z "$PI_KODI_VERSION" ] && [ "$PI_OS_ID" = 'libreelec' ]; then
 		_le=$(pi_ssh_quiet 'sed -n "s/^VERSION_ID=\"\{0,1\}\([0-9][0-9]*\).*/\1/p" /etc/os-release' | head -n 1 | tr -d '\r')
 		case "$_le" in
 			10) PI_KODI_VERSION='19' ;;
@@ -130,14 +160,22 @@ cmd_info() {
 
 	PI_OS_NAME=$(pi_ssh_quiet 'sed -n "s/^PRETTY_NAME=\"\{0,1\}\([^\"]*\)\"\{0,1\}/\1/p" /etc/os-release' | head -n 1 | tr -d '\r')
 
-	say "Raspberry Pi ($PI_HOST)"
+	say "Server s Kodi ($PI_HOST)"
 	[ -n "$PI_OS_NAME" ] && echo "  System      : $PI_OS_NAME"
 	echo "  Model       : $(pi_ssh_quiet 'cat /proc/device-tree/model 2>/dev/null | tr -d "\000"')"
+	echo "  Procesor    : $(pi_ssh_quiet 'uname -m' | tr -d '\r')"
+	echo "  Prihlaseny  : $PI_USER$([ -n "$PI_SUDO" ] && echo ' (systemctl cez sudo)')"
+	echo "  Kodi profil : ${PI_KODI_HOME:-?}"
+	if [ -n "$PI_KODI_SERVICE" ]; then
+		echo "  Sluzba Kodi : $PI_KODI_SERVICE"
+	else
+		echo "  Sluzba Kodi : ${C_YEL}ziadna systemd sluzba${C_OFF}"
+	fi
 
 	if detect_pi_kodi_version; then
 		echo "  Kodi        : $PI_KODI_VERSION $(kodi_codename "$PI_KODI_MAJOR")"
 	else
-		warn "Verziu Kodi sa nepodarilo zistit."
+		warn "Verziu Kodi sa nepodarilo zistit. Zadaj ju rucne: KODI_MAJOR=21 $0 install"
 	fi
 
 	_skin=$(pi_active_skin)
@@ -1138,6 +1176,21 @@ cmd_install_guard() {
 
 	[ -x "$SCRIPT_DIR/kodi-guard.sh" ] || chmod +x "$SCRIPT_DIR/kodi-guard.sh"
 
+	if [ -z "$PI_KODI_SERVICE" ]; then
+		warn "Na serveri som nenasiel systemd sluzbu pre Kodi."
+		warn "Strazca ho bude musiet ukoncovat cez pkill, co je menej spolahlive"
+		warn "(ak ho nieco restartuje, vrati sa)."
+		confirm "Pokracovat aj tak?" || die "Zrusene. Nazov sluzby zadas cez PI_KODI_SERVICE."
+	fi
+	if [ -n "$PI_SUDO" ]; then
+		if ! pi_ssh_quiet 'sudo -n true' >/dev/null 2>&1; then
+			warn "sudo na serveri pyta heslo - strazca bezi na pozadi a heslo zadat nevie."
+			warn "Nastav bezheslove sudo pre systemctl:"
+			dim  "    echo '$PI_USER ALL=(ALL) NOPASSWD: /bin/systemctl' | sudo tee /etc/sudoers.d/kodi-switch"
+			confirm "Nainstalovat strazcu aj tak?" || die "Zrusene."
+		fi
+	fi
+
 	mkdir -p "$HOME/Library/LaunchAgents" "$(dirname "$GUARD_LOG")"
 
 	say "Instalujem strazcu vylucnosti..."
@@ -1162,6 +1215,10 @@ cmd_install_guard() {
 	        <string>$PI_USER</string>
 	        <key>PI_PORT</key>
 	        <string>$PI_PORT</string>
+	        <key>PI_KODI_SERVICE</key>
+	        <string>$PI_KODI_SERVICE</string>
+	        <key>PI_KODI_HOME</key>
+	        <string>$PI_KODI_HOME</string>
 	        <key>NO_COLOR</key>
 	        <string>1</string>
 	    </dict>

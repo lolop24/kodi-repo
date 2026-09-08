@@ -45,13 +45,22 @@ stop_pi_now() {
 		notify "Pi je nedostupne, nevedel som overit ci tam Kodi bezi."
 		return 1
 	fi
+	# nazov systemd unitu sa lisi podla distribucie - zisti ho
+	[ -n "$PI_KODI_SERVICE" ] || detect_pi_sudo >/dev/null 2>&1
+	[ -n "$PI_KODI_SERVICE" ] || detect_pi_kodi_service
+
 	if pi_kodi_running; then
-		glog "Kodi bezi na Macu -> vypinam Kodi na Pi ($PI_HOST)"
-		if pi_ssh_quiet 'systemctl stop kodi'; then
-			glog "Kodi na Pi vypnute"
+		glog "Kodi bezi na Macu -> vypinam Kodi na serveri ($PI_HOST)"
+		if [ -n "$PI_KODI_SERVICE" ]; then
+			_cmd="${PI_SUDO}systemctl stop $PI_KODI_SERVICE"
 		else
-			glog "CHYBA: Kodi na Pi sa nepodarilo vypnut"
-			notify "Kodi na Pi sa NEPODARILO vypnut - bezia obe naraz!"
+			_cmd="${PI_SUDO}pkill -TERM -x kodi.bin; ${PI_SUDO}pkill -TERM -x kodi; true"
+		fi
+		if pi_ssh_quiet "$_cmd" && ! pi_kodi_running; then
+			glog "Kodi na serveri vypnute"
+		else
+			glog "CHYBA: Kodi na serveri sa nepodarilo vypnut ($_cmd)"
+			notify "Kodi na serveri sa NEPODARILO vypnut - bezia obe naraz!"
 			return 1
 		fi
 	fi

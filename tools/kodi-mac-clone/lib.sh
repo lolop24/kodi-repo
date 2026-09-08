@@ -4,10 +4,17 @@
 
 set -o pipefail
 
-PI_USER="${PI_USER:-root}"
+# Server s Kodi (Raspberry / Ubuntu server / LibreELEC). Vsetko okrem adresy
+# a mena sa zistuje automaticky - cesty a nazov sluzby su na kazdej distribucii
+# ine (LibreELEC: root + /storage/.kodi + kodi.service; Ubuntu: bezny
+# pouzivatel + ~/.kodi + sluzba sa moze volat inak alebo nemusi byt vobec).
+PI_USER="${PI_USER:-}"
 PI_HOST="${PI_HOST:-}"
 PI_PORT="${PI_PORT:-22}"
-PI_KODI_HOME="${PI_KODI_HOME:-/storage/.kodi}"
+PI_KODI_HOME="${PI_KODI_HOME:-}"
+PI_KODI_SERVICE="${PI_KODI_SERVICE:-}"
+PI_SUDO=''
+PI_OS_ID=''
 
 MAC_KODI_APP="${MAC_KODI_APP:-/Applications/Kodi.app}"
 MAC_KODI_HOME="${MAC_KODI_HOME:-$HOME/Library/Application Support/Kodi}"
@@ -46,8 +53,10 @@ confirm() {
 
 # ------------------------------------------------------------------ ssh -----
 
-# Kandidati na hostname Pi, ak PI_HOST nie je nastaveny.
-PI_HOST_CANDIDATES="libreelec.local LibreELEC.local kodi.local raspberrypi.local"
+# Kandidati na hostname, ak PI_HOST nie je nastaveny.
+PI_HOST_CANDIDATES="libreelec.local LibreELEC.local kodi.local raspberrypi.local ubuntu.local"
+# Kandidati na SSH meno, ak PI_USER nie je nastaveny.
+PI_USER_CANDIDATES="ubuntu pi kodi root osmc debian"
 
 ssh_opts() {
 	printf '%s' "-p $PI_PORT -o ConnectTimeout=6 -o StrictHostKeyChecking=accept-new"
@@ -81,46 +90,149 @@ pi_reachable() {
 	pi_ssh_quiet 'echo __ok__' 2>/dev/null | grep -q '__ok__'
 }
 
+# Skusi sa prihlasit ako dany pouzivatel; ak PI_USER nie je zadany, vyskusa
+# bezne mena. Na Ubuntu serveri to byva `ubuntu`, na LibreELEC `root`.
+resolve_pi_user() {
+	if [ -n "$PI_USER" ]; then
+		pi_reachable && return 0
+		return 1
+	fi
+	for _u in $PI_USER_CANDIDATES; do
+		PI_USER="$_u"
+		if pi_reachable; then
+			return 0
+		fi
+	done
+	PI_USER=''
+	return 1
+}
+
 resolve_pi_host() {
 	if [ -n "$PI_HOST" ]; then
-		if pi_reachable; then
-			ok "Pi: $PI_USER@$PI_HOST"
+		if resolve_pi_user; then
+			ok "Server: $PI_USER@$PI_HOST"
 			return 0
 		fi
 		warn "Na $PI_HOST sa neda prihlasit bez hesla (alebo je nedostupny)."
 		return 1
 	fi
 
-	say "Hladam Raspberry Pi na sieti..."
+	say "Hladam server s Kodi na sieti..."
+	_saved_user="$PI_USER"
 	for _cand in $PI_HOST_CANDIDATES; do
 		PI_HOST="$_cand"
-		if pi_reachable; then
+		PI_USER="$_saved_user"
+		if resolve_pi_user; then
 			ok "Najdene: $PI_USER@$PI_HOST"
 			return 0
 		fi
 	done
 	PI_HOST=''
+	PI_USER="$_saved_user"
 	return 1
 }
 
 require_pi() {
-	if resolve_pi_host; then return 0; fi
+	if resolve_pi_host; then
+		detect_pi_env || true
+		return 0
+	fi
 	cat >&2 <<-EOF
 
-	Nepodarilo sa spojit s Raspberry Pi bez hesla.
+	Nepodarilo sa spojit so serverom, na ktorom bezi Kodi.
 
-	Nastav adresu a skopiruj SSH kluc (staci raz):
+	Nastav adresu (a ak treba aj meno) a skopiruj SSH kluc - staci raz:
 
-	    export PI_HOST=192.168.1.xxx        # alebo libreelec.local
+	    export PI_HOST=192.168.1.xxx
+	    export PI_USER=ubuntu             # na LibreELEC je to root
 	    ./kodi-mac-clone.sh setup-ssh
 
-	Ak nevies IP adresu Pi, najdes ju v LibreELEC:
-	    Settings -> LibreELEC -> Network -> (IP adresa)
-	SSH musi byt zapnuty:
-	    Settings -> LibreELEC -> Services -> Enable SSH
+	Na Ubuntu serveri musi bezat sshd (standardne bezi).
+	Na LibreELEC sa SSH zapina v Kodi:
+	    Doplnky -> LibreELEC Configuration -> Services -> Enable SSH
 
 	EOF
 	exit 1
+}
+
+# ------------------------------------------------- rozpoznanie servera ------
+
+# Zisti: distribuciu, ci treba sudo, kde je Kodi profil a ako sa Kodi ovlada.
+detect_pi_env() {
+	detect_pi_sudo
+	detect_pi_kodi_home || return 1
+	detect_pi_kodi_service
+	return 0
+}
+
+detect_pi_sudo() {
+	PI_OS_ID=$(pi_ssh_quiet 'sed -n "s/^ID=\"\{0,1\}\([^\"]*\)\"\{0,1\}/\1/p" /etc/os-release' | head -n 1 | tr -d '\r')
+	if [ "$(pi_ssh_quiet 'id -u' | tr -d '\r')" = '0' ]; then
+		PI_SUDO=''
+		return 0
+	fi
+	if pi_ssh_quiet 'sudo -n true' >/dev/null 2>&1; then
+		PI_SUDO='sudo '
+		return 0
+	fi
+	PI_SUDO='sudo '
+	warn "Na serveri nie si root a sudo pyta heslo."
+	warn "Zastavovanie Kodi bude interaktivne. Bezheslove sudo nastavis:"
+	dim  "    echo '$PI_USER ALL=(ALL) NOPASSWD: /bin/systemctl' | sudo tee /etc/sudoers.d/kodi-switch"
+	return 1
+}
+
+# Kde je Kodi profil. LibreELEC: /storage/.kodi, Ubuntu: ~/.kodi toho
+# pouzivatela, pod ktorym Kodi bezi (nemusi to byt ten, cez ktoreho sa hlasime).
+detect_pi_kodi_home() {
+	[ -n "$PI_KODI_HOME" ] && return 0
+
+	PI_KODI_HOME=$(pi_ssh_quiet '
+		for d in "$HOME/.kodi" /storage/.kodi /var/lib/kodi/.kodi /root/.kodi /home/*/.kodi; do
+			[ -d "$d/userdata/addon_data/plugin.video.stream-cinema" ] && { echo "$d"; exit 0; }
+		done
+		for d in "$HOME/.kodi" /storage/.kodi /var/lib/kodi/.kodi /root/.kodi /home/*/.kodi; do
+			[ -d "$d/userdata" ] && { echo "$d"; exit 0; }
+		done
+	' | head -n 1 | tr -d '\r')
+
+	if [ -z "$PI_KODI_HOME" ]; then
+		warn "Na serveri som nenasiel Kodi profil (hladal som ~/.kodi, /storage/.kodi,"
+		warn "/var/lib/kodi/.kodi, /root/.kodi a /home/*/.kodi)."
+		warn "Zadaj cestu rucne:  export PI_KODI_HOME=/cesta/k/.kodi"
+		return 1
+	fi
+	return 0
+}
+
+# Ako sa Kodi na serveri zapina a vypina. Nazov systemd unitu sa lisi
+# (kodi.service, kodi-standalone.service, mediacenter.service ...).
+detect_pi_kodi_service() {
+	[ -n "$PI_KODI_SERVICE" ] && return 0
+
+	PI_KODI_SERVICE=$(pi_ssh_quiet '
+		systemctl list-unit-files --type=service --no-legend 2>/dev/null | awk "{print \$1}" \
+		| grep -iE "^(kodi|kodi-standalone|mediacenter)\.service$" | head -n 1
+	' | head -n 1 | tr -d '\r')
+
+	if [ -z "$PI_KODI_SERVICE" ]; then
+		PI_KODI_SERVICE=$(pi_ssh_quiet '
+			systemctl list-unit-files --type=service --no-legend 2>/dev/null | awk "{print \$1}" \
+			| grep -i kodi | head -n 1
+		' | head -n 1 | tr -d '\r')
+	fi
+	return 0
+}
+
+pi_env_summary() {
+	printf '  Prihlasenie : %s@%s\n' "$PI_USER" "$PI_HOST"
+	printf '  Distribucia : %s\n' "${PI_OS_ID:-?}"
+	printf '  Kodi profil : %s\n' "${PI_KODI_HOME:-${C_YEL}nenajdeny${C_OFF}}"
+	if [ -n "$PI_KODI_SERVICE" ]; then
+		printf '  Sluzba Kodi : %s%s\n' "$PI_SUDO" "$PI_KODI_SERVICE"
+	else
+		printf '  Sluzba Kodi : %sziadna - Kodi nebezi ako systemd sluzba%s\n' "$C_YEL" "$C_OFF"
+	fi
 }
 
 # ------------------------------------------------------------- python3 ------
@@ -232,34 +344,59 @@ mac_kodi_running() {
 	pgrep -x Kodi >/dev/null 2>&1
 }
 
+# Ci Kodi na serveri bezi. Ked existuje systemd unit, pytame sa jeho;
+# inak sa pozerame na samotny proces (Kodi spustene z desktop session).
 pi_kodi_running() {
-	[ "$(pi_ssh_quiet 'systemctl is-active kodi 2>/dev/null || echo unknown' | tr -d '\r')" = "active" ]
+	[ -n "$PI_KODI_SERVICE" ] || detect_pi_kodi_service
+	if [ -n "$PI_KODI_SERVICE" ]; then
+		[ "$(pi_ssh_quiet "systemctl is-active $PI_KODI_SERVICE 2>/dev/null || echo unknown" | tr -d '\r')" = 'active' ]
+		return $?
+	fi
+	pi_ssh_quiet 'pgrep -x kodi.bin >/dev/null 2>&1 || pgrep -f "[k]odi-(x11|gbm|wayland|standalone)" >/dev/null 2>&1 || pgrep -x kodi >/dev/null 2>&1'
 }
 
-# POZOR: `killall kodi.bin` na LibreELEC NEFUNGUJE - kodi.service ma
-# Restart=always s RestartSec=2, takze Kodi sa o dve sekundy vrati.
-# Iba `systemctl stop` je z Restart= vynimkou.
+# POZOR: proces zabity cez kill sa vrati, ak ma unit Restart=always
+# (LibreELEC ma RestartSec=2). Vynimkou z Restart= je iba `systemctl stop`,
+# preto sa vzdy najprv snazime zastavit sluzbu.
 pi_kodi_stop() {
-	say "Zastavujem Kodi na Pi..."
-	pi_ssh_quiet 'systemctl stop kodi' || die "Nepodarilo sa zastavit Kodi na Pi."
-	# Prikaz sa vrati skor, nez je Kodi naozaj prec: ExecStop poslie SIGTERM
-	# a TimeoutStopSec je 30 s. Pocas toho Kodi este zapisuje guisettings.xml
-	# a SQLite databazy, takze do profilu sa nesmie sahat.
+	[ -n "$PI_KODI_SERVICE" ] || detect_pi_kodi_service
+
+	say "Zastavujem Kodi na serveri..."
+	if [ -n "$PI_KODI_SERVICE" ]; then
+		pi_ssh_quiet "${PI_SUDO}systemctl stop $PI_KODI_SERVICE" \
+			|| pi_ssh "${PI_SUDO}systemctl stop $PI_KODI_SERVICE" \
+			|| die "Nepodarilo sa zastavit sluzbu $PI_KODI_SERVICE."
+	else
+		warn "Kodi nebezi ako systemd sluzba - ukoncujem proces."
+		pi_ssh_quiet "${PI_SUDO}pkill -TERM -x kodi.bin; ${PI_SUDO}pkill -TERM -x kodi; true" >/dev/null 2>&1 || true
+	fi
+
+	# Prikaz sa vracia skor, nez je Kodi naozaj prec (SIGTERM + TimeoutStopSec,
+	# na LibreELEC 30 s). Pocas toho Kodi este zapisuje guisettings.xml a
+	# SQLite databazy, takze do profilu sa nesmie sahat.
 	_n=0
 	while pi_kodi_running; do
 		_n=$((_n + 1))
-		[ "$_n" -gt 45 ] && die "Kodi na Pi sa nezastavilo ani po 45 s."
+		[ "$_n" -gt 45 ] && die "Kodi na serveri sa nezastavilo ani po 45 s."
 		sleep 1
 	done
-	# male docasne okno na doflushnutie diskovych zapisov
+	# male okno na doflushnutie diskovych zapisov
 	sleep 2
-	ok "Kodi na Pi je vypnute."
+	ok "Kodi na serveri je vypnute."
 }
 
 pi_kodi_start() {
-	say "Spustam Kodi na Pi..."
-	pi_ssh 'systemctl start kodi' || die "Nepodarilo sa spustit Kodi na Pi."
-	ok "Kodi na Pi bezi."
+	[ -n "$PI_KODI_SERVICE" ] || detect_pi_kodi_service
+	if [ -z "$PI_KODI_SERVICE" ]; then
+		warn "Kodi nebezi ako systemd sluzba - spustit ho odtialto neviem."
+		warn "Spusti ho na serveri rucne."
+		return 1
+	fi
+	say "Spustam Kodi na serveri..."
+	pi_ssh_quiet "${PI_SUDO}systemctl start $PI_KODI_SERVICE" \
+		|| pi_ssh "${PI_SUDO}systemctl start $PI_KODI_SERVICE" \
+		|| die "Nepodarilo sa spustit sluzbu $PI_KODI_SERVICE."
+	ok "Kodi na serveri bezi."
 }
 
 mac_kodi_stop() {

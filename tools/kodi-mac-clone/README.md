@@ -1,58 +1,85 @@
 # kodi-mac-clone
 
-Nastroj, ktory na **Macu** postavi rovnake Kodi, ake bezi na **Raspberry Pi**
-(LibreELEC) — rovnaka verzia Kodi, rovnake doplnky, rovnaky skin, rovnake
-prihlasenie do Stream Cinema — a zaroven strazi, aby **nikdy nebezali obe
-naraz**.
+Nastroj, ktory na **Macu** postavi rovnake Kodi, ake bezi na tvojom **serveri**
+— rovnaka verzia Kodi, rovnake doplnky, rovnaky skin, rovnake prihlasenie do
+Stream Cinema — a zaroven strazi, aby **nikdy nebezali obe naraz**.
 
-Vsetko sa spusta na Macu. Na Pi sa chodi cez SSH, nic sa tam neinstaluje.
+Vsetko sa spusta na Macu. Na server sa chodi cez SSH, nic sa tam neinstaluje.
+
+Funguje na **Ubuntu Serveri** aj na **LibreELEC**. Cesty, pouzivatel, nazov
+systemd sluzby aj potreba `sudo` sa **zistuju automaticky** — lisia sa distro
+od distra:
+
+| | Ubuntu Server | LibreELEC |
+|---|---|---|
+| SSH meno | `ubuntu` (alebo tvoje) | `root` |
+| Kodi profil | `~/.kodi` | `/storage/.kodi` |
+| sluzba | `kodi.service` a pod. | `kodi.service` |
+| `systemctl` | cez `sudo` | priamo |
+
+Ak by nieco nenaslo, prebijes to rucne:
+`PI_USER`, `PI_KODI_HOME`, `PI_KODI_SERVICE`.
 
 ---
 
 ## 1. Priprava (raz)
 
-### Na Raspberry Pi zapni SSH
+### Na serveri musi bezat SSH
 
-SSH je na LibreELEC standardne **vypnute** — kym ho nezapnes, na porte 22
-nepocuva nic. V Kodi na Pi:
-**Doplnky → LibreELEC Configuration → Services → Enable SSH**.
-Tam si zaroven pozri IP adresu (**Connections**).
+Na **Ubuntu Serveri** bezi `sshd` standardne — netreba nic robit. Prihlasis sa
+svojim beznym uctom (casto `ubuntu`).
 
-> Prihlasovacie meno je `root`, standardne heslo `libreelec`.
-> Ak mas v tom istom menu zapnute aj *Disable SSH Password*, heslo nepojde a
-> musis pouzit kluc — `setup-ssh` nizsie ho aj tak nastavi.
+Na **LibreELEC** je SSH standardne vypnute: v Kodi
+**Doplnky → LibreELEC Configuration → Services → Enable SSH**; meno `root`,
+heslo `libreelec`.
+
+#### sudo pre systemctl (Ubuntu)
+
+Na Ubuntu nie si root, takze `systemctl stop kodi` potrebuje `sudo`. Strazca
+bezi na pozadi a heslo zadat nevie, preto mu to povol bez hesla:
+
+```sh
+echo "$USER ALL=(ALL) NOPASSWD: /bin/systemctl" | sudo tee /etc/sudoers.d/kodi-switch
+```
+
+(spusti to **na serveri**, nie na Macu). Bez toho bude prepinanie pytat heslo
+a strazca nebude fungovat.
 
 ### Na Macu skopiruj SSH kluc
 
 ```sh
 cd tools/kodi-mac-clone
-export PI_HOST=192.168.1.50        # IP tvojho Pi (alebo libreelec.local)
+export PI_HOST=192.168.1.50        # IP servera
+export PI_USER=ubuntu              # SSH meno (na LibreELEC: root)
 ./kodi-mac-clone.sh setup-ssh
 ```
 
-Standardne heslo LibreELEC je `libreelec`. Po tomto kroku uz heslo netreba.
+Po tomto kroku uz heslo netreba. `setup-ssh` na konci vypise, co na serveri
+nasiel — profil, sluzbu a ci treba `sudo`. Skontroluj to.
 
-Aby si `PI_HOST` nemusel pisat stale dokola:
+Aby si to nemusel pisat stale dokola:
 
 ```sh
 echo 'export PI_HOST=192.168.1.50' >> ~/.zshrc
+echo 'export PI_USER=ubuntu'       >> ~/.zshrc
 ```
 
 ---
 
-## 2. Co je na Pi
+## 2. Co je na serveri
 
 ```sh
 ./kodi-mac-clone.sh info
 ```
 
-Vypise verziu Kodi, verziu LibreELEC, model Pi, aktivny skin, zoznam doplnkov
-a zoznam doplnkov, ktore maju vlastne nastavenia.
+Vypise distribuciu, procesor, cestu ku Kodi profilu, nazov systemd sluzby,
+verziu Kodi, aktivny skin a zoznam doplnkov (aj tych s vlastnymi nastaveniami).
 
-Verzia Kodi sa zistuje z `/usr/lib/kodi/kodi.bin --version` — funguje aj ked
-Kodi bezi a nepotrebuje GUI. Ak by to nevyslo, skusi sa hlavicka `kodi.log` a
-az uplne nakoniec odhad z verzie LibreELEC (ten sa aj oznaci ako odhad, lebo
-na nightly buildoch nesedi).
+Verzia Kodi sa zistuje z `kodi --version` (skusa sa `kodi`,
+`/usr/lib/kodi/kodi.bin` a dalsie cesty) — funguje aj ked Kodi bezi a
+nepotrebuje GUI. Ak by to nevyslo, skusi sa `dpkg-query` a hlavicka
+`kodi.log`. Odhad z verzie distribucie sa robi **iba na LibreELEC**; na Ubuntu
+verzia systemu o Kodi nehovori nic.
 
 ---
 
@@ -69,14 +96,17 @@ zamerne nevypisuju.
 Cita sa z:
 
 ```
-/storage/.kodi/userdata/addon_data/plugin.video.stream-cinema/settings.xml
+<kodi-profil>/userdata/addon_data/plugin.video.stream-cinema/settings.xml
 ```
+
+kde `<kodi-profil>` je `~/.kodi` na Ubuntu alebo `/storage/.kodi` na LibreELEC
+(zisti sa sam).
 
 Kodi tam ma prihlasovacie udaje **v citatelnom texte** — ziadne sifrovanie,
 ziadna klucenka. Skript vie precitat oba formaty, ktore Kodi pouziva
 (`<setting id="x">hodnota</setting>` aj starsie `<setting id="x" value="y"/>`).
 
-> **Pozor:** Kodi zapisuje nastavenia na disk az pri ukonceni. Ak na Pi Kodi
+> **Pozor:** Kodi zapisuje nastavenia na disk az pri ukonceni. Ak na serveri Kodi
 > prave bezi a heslo si menil nedavno, najprv ho vypni
 > (`./kodi-switch.sh off`) a az potom spusti `creds`.
 
@@ -88,7 +118,7 @@ ziadna klucenka. Skript vie precitat oba formaty, ktore Kodi pouziva
 ./kodi-mac-clone.sh install
 ```
 
-Zisti verziu Kodi na Pi a stiahne **presne tu istu major verziu** z
+Zisti verziu Kodi na serveri a stiahne **presne tu istu major verziu** z
 oficialneho zrkadla `https://mirrors.kodi.tv/releases/osx/<arch>/`
 (pozor — `releases/darwin/` su iOS/tvOS balicky, nie macOS), namontuje DMG,
 skopiruje `Kodi.app` do `/Applications` cez `ditto --noqtn` a overi verziu.
@@ -111,7 +141,7 @@ zmrazit, nie vratit spat. Skiny su na verziu citlive, takze rovnaka verzia
 je dolezita.
 
 > Kodi 22 (Piers) zatial nema stabilne vydanie — existuje len ako beta v
-> `/snapshots/`. Ak by Pi bezalo na 22, skript to povie a odporuci 21.
+> `/snapshots/`. Ak by server bezal na 22, skript to povie a odporuci 21.
 
 Ak chces verziu vynutit rucne:
 
@@ -121,7 +151,7 @@ KODI_MAJOR=21 ./kodi-mac-clone.sh install
 
 ---
 
-## 5. Prenos profilu z Pi na Mac
+## 5. Prenos profilu zo servera na Mac
 
 ```sh
 ./kodi-mac-clone.sh sync
@@ -138,7 +168,7 @@ doplnok si Kodi pri starte zaregistruje, ale necha ho **vypnuty**. A keby sa
 skin zapisal do `guisettings.xml` skor, nez je zapnuty, Kodi by ho nenacitalo,
 spadlo by spat na Estuary a nastavenie by si prepisalo. Preto:
 
-1. vypne Kodi na Macu aj na Pi (a pocka, kym naozaj skonci)
+1. vypne Kodi na Macu aj na serveri (a pocka, kym naozaj skonci)
 2. zazalohuje doterajsi profil na Macu
 3. prenesie doplnky, `addon_data` a databazy
 4. **spusti Kodi raz**, aby si nove doplnky zapisalo do `Addons*.db`, a vypne ho
@@ -161,7 +191,7 @@ spadlo by spat na Estuary a nastavenie by si prepisalo. Preto:
 | `Database/Textures*.db` + `Thumbnails/` | cache plagatov a obrazkov (`SKIP_THUMBNAILS=1` to preskoci) |
 | `guisettings.xml` okrem denylistu | skin, jazyk, titulky, kniznica, sporic, cely vzhlad |
 
-SQLite subory su bajtovo prenositelne medzi ARM Linuxom a macOS a pri rovnakej
+SQLite subory su bajtovo prenositelne medzi Linuxom a macOS a pri rovnakej
 verzii Kodi sedia aj nazvy suborov, takze nebezi ziadna migracia schemy.
 
 ### Co sa zamerne NEPRENASA
@@ -169,10 +199,10 @@ verzii Kodi sedia aj nazvy suborov, takze nebezi ziadna migracia schemy.
 | Co | Preco |
 |---|---|
 | doplnky, ktorych `<platform>` neobsahuje `all` / `osx` / `osx-arm64` | Kodi ich na macOS **ticho zahodi** — nikde sa neukazu a nic nenapise |
-| doplnky obsahujuce `.so` / `.dylib` | su skompilovane pre ARM Linux; ak sa navyse tvaria ako `platform=all`, vedia Kodi zhodit |
+| doplnky obsahujuce `.so` / `.dylib` | su skompilovane pre Linux (a inu architekturu); ak sa navyse tvaria ako `platform=all`, vedia Kodi zhodit |
 | `inputstream.*`, `peripheral.*`, `pvr.*`, `game.*`, `vfs.*`, `visualization.*` … | macOS build Kodi si prinasa vlastne |
 | `service.libreelec.*`, `os.*`, `driver.*`, `virtual.*` | existuju len na LibreELEC (`driver.*` su navyse kernel moduly) |
-| `Database/Addons*.db` | Kodi z nej pri prvom starte **vymaze** vsetky doplnky, ktore na Macu nie su — vratane repozitarov a ich cache — a naopak nechala by vypnute tie, co mali na Pi `enabled=0` |
+| `Database/Addons*.db` | Kodi z nej pri prvom starte **vymaze** vsetky doplnky, ktore na Macu nie su — vratane repozitarov a ich cache — a naopak nechala by vypnute tie, co mali na serveri `enabled=0` |
 | `Database/TV*.db`, `Epg*.db` | patria PVR doplnkom, ktore na Macu nebudu |
 | z `guisettings.xml`: `audiooutput.*`, `videoscreen.*`, `window.*`, `services.*`, `powermanagement.*`, `videoplayer.use*` | viazane na hardver a siet Raspberry |
 | zo Stream Cinema: `kraska.token`, `kraska.chsum`, `kra_token`, `kra_chsum`, `ws_token` | session kra.sk patri stroju, ktory ju vyrobil |
@@ -191,9 +221,9 @@ Zistene citanim kodu, ktory tieto nastavenia pouziva:
 Do `stream-cinema.online` sa **neposiela** ziadny kra.sk token — tie dva svety
 su oddelene.
 
-### system.uuid: vzdy to, co je na Pi
+### system.uuid: vzdy to, co je na serveri
 
-**`system.uuid` na Macu sa vzdy nastavi na hodnotu, ktora je prave na Pi.**
+**`system.uuid` na Macu sa vzdy nastavi na hodnotu, ktora je prave na serveri.**
 Nemaze sa, negeneruje sa nove, neexistuje prepinac, ktory by to vypol.
 
 Preco to tak musi byt: `system.uuid` je id instalacie a `system.auth_token` je
@@ -228,12 +258,12 @@ vsetky predchadzajuce hodnoty aj s casom a zdrojom.
 
 ```sh
 ./kodi-mac-clone.sh uuid           # zrovna Mac s Pi + zalohuje
-./kodi-mac-clone.sh uuid show      # uuid na Pi, na Macu, v zalohe + porovnanie
+./kodi-mac-clone.sh uuid show      # uuid na serveri, na Macu, v zalohe
 ./kodi-mac-clone.sh uuid restore   # zapise na Mac uuid zo zalohy
 ```
 
-`uuid restore` je zachranna brzda pre pripad, ze by Pi dosluzilo alebo bolo
-nedostupne — hodnota sa vtedy vezme zo zalohy.
+`uuid restore` je zachranna brzda pre pripad, ze by server dosluzil alebo bol
+nedostupny — hodnota sa vtedy vezme zo zalohy.
 
 Ak sa uuid oproti zalohe zmeni, skript to **nahlasi** a stara hodnota ostane
 v historii.
@@ -267,15 +297,15 @@ v subore ostane zla hodnota navzdy.
 
 ---
 
-## 6. Prepinanie Pi ↔ Mac
+## 6. Prepinanie server ↔ Mac
 
 Prepinac spusta Kodi tak, ze druhe zariadenie najprv vypne a az potom to
 zvolene zapne, takze nikdy nebezia obe naraz:
 
 ```sh
 ./kodi-switch.sh status   # kde co bezi
-./kodi-switch.sh mac      # vypne Kodi na Pi, zapne na Macu
-./kodi-switch.sh pi       # ukonci Kodi na Macu, zapne na Pi
+./kodi-switch.sh mac      # vypne Kodi na serveri, zapne na Macu
+./kodi-switch.sh pi       # ukonci Kodi na Macu, zapne na serveri
 ./kodi-switch.sh off      # vypne obe
 ```
 
@@ -292,14 +322,18 @@ EOF
 
 Potom uz len `kodi-mac` / `kodi-pi`.
 
-> Na Pi sa Kodi zapina a vypina cez `systemctl start|stop kodi`, cize samotny
-> Raspberry ostava zapnuty a dostupny cez SSH — vypina sa iba Kodi.
+> Na serveri sa Kodi zapina a vypina cez `systemctl start|stop <sluzba>`
+> (nazov sa zisti automaticky), cize samotny server ostava zapnuty a dostupny
+> cez SSH — vypina sa iba Kodi.
 >
-> `killall kodi.bin` by nefungovalo: `kodi.service` ma `Restart=always`
-> s `RestartSec=2`, takze Kodi by sa o dve sekundy vratilo. Vynimkou z
-> `Restart=` je iba `systemctl stop`. Skript navyse caka, kym unit naozaj
-> prejde do `inactive` — `systemctl stop` sa vracia skor, nez Kodi doflushuje
-> `guisettings.xml` a databazy (`TimeoutStopSec=30`).
+> Zabit proces cez `kill` nestaci, ak ma unit `Restart=always` (LibreELEC ma
+> `RestartSec=2`, takze Kodi sa o dve sekundy vrati). Vynimkou z `Restart=` je
+> iba `systemctl stop`. Skript navyse caka, kym unit naozaj prejde do
+> `inactive` — `systemctl stop` sa vracia skor, nez Kodi doflushuje
+> `guisettings.xml` a databazy (`TimeoutStopSec` byva 30 s).
+>
+> Ak Kodi na serveri **nebezi ako systemd sluzba**, skript to povie a pouzije
+> `pkill`. To je menej spolahlive — ak Kodi nieco restartuje, vrati sa.
 
 ### Strazca — vylucnost aj bez prepinaca
 
@@ -316,31 +350,39 @@ Nainstaluje sa ako launchd agent (`~/Library/LaunchAgents/lol.42po.kodi-guard.pl
 a robi toto:
 
 - kazdych 5 s sa lokalne pozrie (`pgrep`, ziadna siet), ci na Macu bezi Kodi
-- ked Kodi na Macu **nabehne**, hned vypne Kodi na Pi
-- kym Kodi na Macu bezi, kazdych 60 s preveri aj Pi — takze ked sa Pi
+- ked Kodi na Macu **nabehne**, hned vypne Kodi na serveri
+- kym Kodi na Macu bezi, kazdych 60 s preveri aj server — takze ked sa server
   medzitym restartuje a Kodi tam nabehne, zase ho vypne
-- ked sa Pi neda dosiahnut alebo vypnut, **napise ti to notifikaciou** a zapise
+- ked sa server neda dosiahnut alebo vypnut, **napise ti to notifikaciou** a zapise
   do `~/Library/Logs/kodi-guard.log`
 
 Kodi na Macu strazca **nikdy nezabija** — vypinat ti film uprostred by bolo
 horsie ako problem, ktory riesi.
 
 A z druhej strany: `./kodi-switch.sh mac` odmietne spustit Kodi na Macu, ked je
-Pi nedostupne, lebo vtedy sa neda overit, ze tam Kodi nebezi.
+server nedostupny, lebo vtedy sa neda overit, ze tam Kodi nebezi.
 
 ---
 
 ## 7. Ked nieco nejde
 
-**„Nepodarilo sa spojit s Raspberry Pi"**
-SSH nie je zapnute alebo je zla adresa. Skontroluj
-**Settings → LibreELEC → Services → Enable SSH** a spusti znova
-`./kodi-mac-clone.sh setup-ssh`.
+**„Nepodarilo sa spojit so serverom"**
+Zla adresa alebo meno, alebo nebezi sshd. Skus
+`PI_HOST=<ip> PI_USER=<meno> ./kodi-mac-clone.sh setup-ssh`.
+Na LibreELEC este skontroluj **LibreELEC Configuration → Services → Enable SSH**.
 
 **„Potrebujem python3"**
-XML sa spracuva Pythonom — prednostne tym na Pi, takze bezne to netreba riesit.
-Ak by python3 chybal aj tam, na Macu ho doinstalujes cez
+XML sa spracuva Pythonom — prednostne tym na serveri, takze bezne to netreba
+riesit. Ak by python3 chybal aj tam, na Macu ho doinstalujes cez
 `xcode-select --install`.
+
+**„Na serveri som nenasiel Kodi profil"**
+Zadaj cestu rucne: `export PI_KODI_HOME=/home/xxx/.kodi`.
+Najdes ju na serveri cez `ls -d ~/.kodi`.
+
+**„ziadna systemd sluzba"**
+Zisti, ako sa Kodi na serveri spusta: `systemctl list-units | grep -i kodi`.
+Ked unit existuje pod inym menom, zadaj ho: `export PI_KODI_SERVICE=xxx.service`.
 
 **Po `sync` sa Kodi na Macu tvari divne**
 Vrat zalohu:
@@ -361,11 +403,11 @@ skin v **Doplnky → Moje doplnky → Vzhlady**, potom pusti `sync` este raz —
 alebo skin proste nastav rucne v **Nastavenia → Rozhranie → Vzhlad**.
 
 **Stream Cinema nechce prihlasit**
-Vypni Kodi na Pi (`./kodi-switch.sh off`), spusti `creds` a porovnaj, ci meno
+Vypni Kodi na serveri (`./kodi-switch.sh off`), spusti `creds` a porovnaj, ci meno
 a heslo sedia s tym, co mas na Macu v nastaveniach doplnku. Kodi zapisuje
 nastavenia az pri ukonceni, takze pri beziacom Kodi mozes citat stare hodnoty.
 
-**Mas na Pi viac Kodi profilov**
-Prenasa sa iba hlavny profil. Nastavenia dalsich profilov su na Pi v
+**Mas na serveri viac Kodi profilov**
+Prenasa sa iba hlavny profil. Nastavenia dalsich profilov su na serveri v
 `userdata/profiles/<meno>/addon_data/` — tie si prenes rucne. Skript ta na to
 pri `sync` upozorni.
