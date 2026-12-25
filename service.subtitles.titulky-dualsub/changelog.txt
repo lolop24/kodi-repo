@@ -1,0 +1,58 @@
+v1.5.1 (2026-03-31)
+- Reverted: phonetic UA feature removed (belongs to separate addon service.subtitles.titulky-dualsub-phoneticua)
+- OS provider: split timeouts (login=10s, search=8s, download=30s) + 10min search result cache
+- Simplified OS sort key (moviehash → Ukrainian → preferred langs → rating)
+- Simplified OS search: no result relevance filtering, simpler text fallback logic
+
+v1.5.0 (2026-03-31)
+- NEW: Phonetic Ukrainian transliteration of Czech/Slovak subtitles
+  When a single CZ or SK subtitle is selected, addon automatically generates
+  a phonetic Ukrainian (Cyrillic) version and merges it as dual subtitles
+  (top=Ukrainian phonetic, bottom=original Czech/Slovak)
+- NEW: phonetic_ua.py — standalone transliteration engine for CZ/SK → UA Cyrillic
+  Supports .srt, .vtt, .ass, .ssa, .sub, .txt — auto-detects CS vs SK
+- Settings: added "Auto-create Ukrainian phonetic track" toggle + source language selector
+- OS provider: simplified sort key (removed complex relevance scoring)
+- OS search: simplified _search_with_params (no result filtering)
+- OS search: simplified need_text_fallback logic
+
+v1.4.1 (2026-03-31)
+- Titulky.com: removed language filter — always returns all CZ/SK results
+  (language filtering removed useful results since TK is a CZ/SK site)
+- Settings: added "<Kodi Subtitles Font>" as font option for top/bottom subtitles
+
+v1.4.0 (2026-03-30)
+- Fixed TVsubtitles.net language codes: Ukrainian (ua), Greek (gr), Chinese (cn),
+  Japanese (jp), Czech (cz) were using ISO codes instead of TVS-specific codes
+  — Ukrainian subtitles were not being detected/matched correctly
+- Rewrote episode subtitle parser to match actual TVsubtitles.net HTML structure
+  (div.subtitlen blocks instead of generic link matching)
+- Added quick language check on season page — skips episode fetch if requested
+  languages are not available (saves HTTP requests)
+- Ukrainian subtitles now sorted first in TVS results
+
+v1.3.0 (2026-03-27)
+- Added TVsubtitles.net as third source for TV shows (Ukrainian, English and others)
+- TVsubtitles.net does not search Czech/Slovak (not available there)
+- Added TVsubtitles.net enable/disable toggle in settings
+- Fixed subtitle colors: top subtitles are always WHITE, bottom always YELLOW
+  (inline ASS override tags force colors even when Kodi system color overrides styles)
+- Removed unused Color settings from UI (colors are now fixed: top=white, bottom=yellow)
+- Updated descriptions in addon.xml and settings labels
+- Reduced TVsubtitles.net request timeout to 8s for faster response
+- OpenSubtitles: sequential search strategy (moviehash → IMDB ID → text query)
+- Titulky.com results appear first in results list
+
+v1.2.0 (2026-03-26)
+- Titulky.com results appear first in results list
+- OpenSubtitles: sequential search (moviehash → IMDB → text query), deduplication
+- OpenSubtitles results sorted: moviehash matches first, then by rating, Ukrainian prioritized
+
+v1.0.0 (2026-03-25)
+- Initial release
+- Parallel search on OpenSubtitles.com and Titulky.com
+- Multiselect dialog for choosing up to 2 subtitles
+- Dual subtitle merge via pysubs2 (bottom + top positions)
+- Configurable font, color, size for each subtitle position
+- Separate credentials for each source
+- Source filter settings (OS only / TK only / Both)

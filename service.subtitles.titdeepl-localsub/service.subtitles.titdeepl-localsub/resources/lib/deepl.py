@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import json
+import time
 
 try:
     from urllib.error import HTTPError, URLError
@@ -12,7 +13,15 @@ class DeepLError(Exception):
     pass
 
 
+class DeepLCancelled(DeepLError):
+    pass
+
+
 class DeepLTranslator(object):
+    # Waits before repeating a request that DeepL refused only for the moment. Without it one busy
+    # answer throws away all parts already translated (and already counted into the user's quota).
+    RETRY_DELAYS = (2, 5)
+    RETRY_CODES = (429, 500, 502, 503, 504, 529)
     MAX_TEXTS_PER_REQUEST = 50
     MAX_REQUEST_BYTES = 128 * 1024
     REQUEST_SAFETY_MARGIN = 8 * 1024
@@ -24,12 +33,14 @@ class DeepLTranslator(object):
         timeout=30,
         preserve_formatting=True,
         model_type="prefer_quality_optimized",
+        is_cancelled=None,
     ):
         self.auth_key = (auth_key or "").strip()
         self.base_url = (base_url or "").rstrip("/")
         self.timeout = timeout
         self.preserve_formatting = preserve_formatting
         self.model_type = model_type
+        self.is_cancelled = is_cancelled
 
         if not self.auth_key:
             raise DeepLError("DeepL API key is empty")
@@ -79,7 +90,12 @@ class DeepLTranslator(object):
             payload["source_lang"] = source_lang.upper()
         return payload
 
+    def _check_cancelled(self):
+        if self.is_cancelled is not None and self.is_cancelled():
+            raise DeepLCancelled("Translation was cancelled.")
+
     def _translate_batch(self, texts, source_lang, target_lang):
+        self._check_cancelled()
         payload = self._build_payload(texts, source_lang, target_lang)
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         url = "%s/v2/translate" % self.base_url
@@ -88,13 +104,18 @@ class DeepLTranslator(object):
         request.add_header("Content-Type", "application/json")
         request.add_header("User-Agent", "KodiDeepLSubtitles/0.2.0")
 
-        try:
-            response = urlopen(request, timeout=self.timeout)
-            data = response.read().decode("utf-8")
-        except HTTPError as exc:
-            raise DeepLError(self._format_http_error(exc))
-        except URLError as exc:
-            raise DeepLError("Could not reach DeepL API: %s" % exc)
+        for delay in self.RETRY_DELAYS + (None,):
+            try:
+                response = urlopen(request, timeout=self.timeout)
+                data = response.read().decode("utf-8")
+                break
+            except HTTPError as exc:
+                if delay is None or exc.code not in self.RETRY_CODES:
+                    raise DeepLError(self._format_http_error(exc))
+            except (URLError, OSError) as exc:
+                raise DeepLError("Could not reach DeepL API: %s" % exc)
+            time.sleep(delay)
+            self._check_cancelled()
 
         try:
             parsed = json.loads(data)

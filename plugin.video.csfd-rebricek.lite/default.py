@@ -124,7 +124,7 @@ def _rating_as_float(value):
 
 
 def _split_values(value):
-    return [part.strip() for part in str(value).split(',') if part.strip()]
+    return [part.strip() for part in str(value).replace('/', ',').split(',') if part.strip()]
 
 
 def _apply_video_metadata(li, film, media_type):

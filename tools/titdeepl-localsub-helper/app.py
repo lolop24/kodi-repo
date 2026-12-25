@@ -152,6 +152,8 @@ def strip_subtitle_suffixes(value: str) -> str:
 def build_lookup_candidates(*values: str) -> list[str]:
     candidates: list[str] = []
     for value in values:
+        if not str(value or "").strip():
+            continue
         for variant in (value, strip_subtitle_suffixes(value)):
             slug = slugify(variant)[:80]
             if slug and slug not in candidates:
@@ -188,6 +190,10 @@ def build_lookup_summary(
     return ", ".join(parts) if parts else "no lookup keys"
 
 
+def match_words(value: str) -> str:
+    return "_%s_" % re.sub(r"[\W_]+", "_", str(value or "").lower()).strip("_")
+
+
 def score_text_match(text: str, candidates: list[str], exact_base: int, contains_base: int, exact_label: str, contains_label: str):
     text_lookup = text.lower()
     for index, candidate in enumerate(candidates):
@@ -195,9 +201,10 @@ def score_text_match(text: str, candidates: list[str], exact_base: int, contains
         exact_token = "_%s_" % candidate_lookup
         if text_lookup.startswith("%s_" % candidate_lookup) or exact_token in text_lookup:
             return exact_base - index, exact_label, candidate
+    text_words = match_words(text)
     for index, candidate in enumerate(candidates):
-        candidate_lookup = candidate.lower()
-        if candidate_lookup and candidate_lookup in text_lookup:
+        candidate_words = match_words(candidate)
+        if candidate_words != "__" and candidate_words in text_words:
             return contains_base - index, contains_label, candidate
     return 0, "", ""
 
@@ -329,6 +336,16 @@ def match_saved_subtitle(
     if best is not None or imdb_slug:
         return best
 
+    # Without an IMDb id the name has to identify the film or show: neither "s01e02"
+    # nor the title of an episode does.
+    episode_titles = build_lookup_candidates(title) if requested_episode_key and tvshow_title else []
+    candidates = [
+        candidate
+        for candidate in candidates
+        if candidate.lower() != requested_episode_key and candidate not in episode_titles
+    ]
+    requested_year = int(year) if year.isdigit() and not requested_episode_key else 0
+
     for path in fallback_paths:
         stem = path.stem
         score, matched_by, matched_value = score_text_match(
@@ -339,10 +356,17 @@ def match_saved_subtitle(
             exact_label="release_exact_fallback",
             contains_label="release_contains_fallback",
         )
+        job = find_job_by_prefix(extract_job_prefix_from_backup(path))
+        if not score and requested_episode_key and tvshow_title and job:
+            if match_words(str(job.get("tvshow_title") or "")) == match_words(tvshow_title):
+                score, matched_by, matched_value = 150, "show_episode_fallback", tvshow_title
         if not score:
             continue
 
-        job = find_job_by_prefix(extract_job_prefix_from_backup(path))
+        stored_years = [int(value) for value in re.findall(r"(?<!\d)(?:19|20)\d{2}(?!\d)", stem)]
+        if requested_year and stored_years and all(abs(value - requested_year) > 1 for value in stored_years):
+            continue
+
         if requested_episode_key:
             stored_episode_key = extract_episode_key(stem)
             job_episode_key = ""
@@ -391,10 +415,16 @@ def read_job(job_id: str) -> dict[str, object] | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def write_job(job: dict[str, object]) -> None:
-    path = job_meta_path(str(job["job_id"]))
+def write_job_file(path: Path, job: dict[str, object]) -> None:
+    # HTTP requests read the file while a worker writes it, so replace it in one step.
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(job, indent=2, sort_keys=True), encoding="utf-8")
+    temp_path = path.with_name(path.name + ".tmp")
+    temp_path.write_text(json.dumps(job, indent=2, sort_keys=True), encoding="utf-8")
+    os.replace(temp_path, path)
+
+
+def write_job(job: dict[str, object]) -> None:
+    write_job_file(job_meta_path(str(job["job_id"])), job)
 
 
 def update_job(job_id: str, **changes) -> dict[str, object]:
@@ -595,9 +625,7 @@ def read_embedded_job(job_id: str) -> dict[str, object] | None:
 
 
 def write_embedded_job(job: dict[str, object]) -> None:
-    path = embedded_job_meta_path(str(job["job_id"]))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(job, indent=2, sort_keys=True), encoding="utf-8")
+    write_job_file(embedded_job_meta_path(str(job["job_id"])), job)
 
 
 def update_embedded_job(job_id: str, **changes) -> dict[str, object]:
@@ -913,7 +941,10 @@ def embedded_chunk_seconds(job: dict[str, object]) -> list[int]:
         max_seconds = min(max_seconds, duration_seconds + 30)
 
     chunks = []
-    current = chunk_seconds
+    # Always cut from the beginning, so the first part has to reach behind the current playback position.
+    start_seconds = clean_positive_int(job.get("start_seconds"), 0, minimum=0)
+    first_seconds = clean_positive_int(job.get("first_chunk_seconds"), chunk_seconds, minimum=30, maximum=1800)
+    current = start_seconds + first_seconds
     while current < max_seconds:
         chunks.append(current)
         current += chunk_seconds
@@ -1238,6 +1269,8 @@ def create_embedded_dual_job():
         "ukrainian_language": ukrainian_language,
         "chunk_seconds": clean_positive_int(payload.get("chunk_seconds"), 300, minimum=60, maximum=1800),
         "max_seconds": clean_positive_int(payload.get("max_seconds"), 7200, minimum=300, maximum=36000),
+        "start_seconds": clean_positive_int(payload.get("start_seconds"), 0, minimum=0),
+        "first_chunk_seconds": payload.get("first_chunk_seconds"),
         "duration_seconds": 0,
         "latest_ready_seconds": 0,
         "latest_version": "",
@@ -1398,8 +1431,25 @@ def get_upload_job(job_id: str):
     return jsonify(job_response(job))
 
 
+def fail_interrupted_jobs() -> None:
+    """The queues live in memory only; without this the add-on waits for a job nobody works on."""
+    error = "Helper was restarted before the job finished."
+    for root, read, update in (
+        (JOBS_DIR, read_job, update_job),
+        (EMBEDDED_JOBS_DIR, read_embedded_job, update_embedded_job),
+    ):
+        for path in root.iterdir():
+            try:
+                job = read(path.name)
+                if job and job.get("status") in {"queued", "running"}:
+                    update(path.name, status="failed", finished_at=now_iso(), error=error)
+            except Exception as exc:
+                print("Could not check job %s: %s" % (path.name, exc), file=sys.stderr)
+
+
 def main() -> int:
     ensure_dirs()
+    fail_interrupted_jobs()
     worker = threading.Thread(target=worker_loop, name="upload-worker", daemon=True)
     worker.start()
     embedded_worker = threading.Thread(target=embedded_worker_loop, name="embedded-dual-worker", daemon=True)

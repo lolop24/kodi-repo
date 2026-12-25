@@ -45,6 +45,10 @@ msgctxt "#32033"
 msgid "Set your DeepL API key in the add-on settings before translating subtitles."
 msgstr "Set your DeepL API key in the add-on settings before translating subtitles."
 
+msgctxt "#32034"
+msgid "The file contains no subtitles to translate."
+msgstr "The file contains no subtitles to translate."
+
 msgctxt "#32035"
 msgid "Translating subtitles with DeepL..."
 msgstr "Translating subtitles with DeepL..."

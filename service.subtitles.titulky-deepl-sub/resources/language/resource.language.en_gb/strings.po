@@ -1,0 +1,114 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: service.subtitles.titulky-deepl-sub\n"
+"Language: en_GB\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "#32000"
+msgid "General"
+msgstr "General"
+
+msgctxt "#32003"
+msgid "DeepL API key"
+msgstr "DeepL API key"
+
+msgctxt "#32005"
+msgid "DeepL API base URL (empty=auto)"
+msgstr "DeepL API base URL (empty=auto)"
+
+msgctxt "#32007"
+msgid "Preferred source language"
+msgstr "Preferred source language"
+
+msgctxt "#32010"
+msgid "Auto"
+msgstr "Auto"
+
+msgctxt "#32011"
+msgid "Czech"
+msgstr "Czech"
+
+msgctxt "#32012"
+msgid "Slovak"
+msgstr "Slovak"
+
+msgctxt "#32030"
+msgid "Could not translate subtitle file."
+msgstr "Could not translate subtitle file."
+
+msgctxt "#32031"
+msgid "No matching subtitle sources were found."
+msgstr "No matching subtitle sources were found."
+
+msgctxt "#32033"
+msgid "Set your DeepL API key in the add-on settings before translating subtitles."
+msgstr "Set your DeepL API key in the add-on settings before translating subtitles."
+
+msgctxt "#32034"
+msgid "Create bilingual Ukrainian subtitles with DeepL"
+msgstr "Create bilingual Ukrainian subtitles with DeepL"
+
+msgctxt "#32035"
+msgid "Translating subtitles with DeepL..."
+msgstr "Translating subtitles with DeepL..."
+
+msgctxt "#32036"
+msgid "No subtitle lines were found in the file."
+msgstr "No subtitle lines were found in the file."
+
+msgctxt "#32040"
+msgid "Upload to OpenSubtitles"
+msgstr "Upload to OpenSubtitles"
+
+msgctxt "#32041"
+msgid "Uploading to OpenSubtitles..."
+msgstr "Uploading to OpenSubtitles..."
+
+msgctxt "#32042"
+msgid "Upload started in browser. Check the Edge window."
+msgstr "Upload started in browser. Check the Edge window."
+
+msgctxt "#32043"
+msgid "Upload failed"
+msgstr "Upload failed"
+
+msgctxt "#32044"
+msgid "Upload submitted successfully"
+msgstr "Upload submitted successfully"
+
+msgctxt "#32045"
+msgid "Uploader script not found. Set path in settings."
+msgstr "Uploader script not found. Set path in settings."
+
+msgctxt "#32046"
+msgid "OpenSubtitles credentials not set."
+msgstr "OpenSubtitles credentials not set."
+
+msgctxt "#32050"
+msgid "--- OpenSubtitles Upload ---"
+msgstr "--- OpenSubtitles Upload ---"
+
+msgctxt "#32051"
+msgid "OpenSubtitles username"
+msgstr "OpenSubtitles username"
+
+msgctxt "#32052"
+msgid "OpenSubtitles password"
+msgstr "OpenSubtitles password"
+
+msgctxt "#32053"
+msgid "Auto-upload after translation"
+msgstr "Auto-upload after translation"
+
+msgctxt "#32054"
+msgid "Auto-submit upload (no review)"
+msgstr "Auto-submit upload (no review)"
+
+msgctxt "#32055"
+msgid "Path to uploader.py script"
+msgstr "Path to uploader.py script"
+
+msgctxt "#32056"
+msgid "Mark as machine translated"
+msgstr "Mark as machine translated"

@@ -22,6 +22,7 @@ LIB_PATH = os.path.join(
 if LIB_PATH not in sys.path:
     sys.path.insert(0, LIB_PATH)
 
+from item_text import join_parts, short_langs, split_origin, split_title, tidy_text  # noqa: E402
 from sc_bridge import build_sc_search_url, get_search_title  # noqa: E402
 from sc_csfd import (  # noqa: E402
     MAIN_MENU_SOURCES,
@@ -78,12 +79,15 @@ def main_menu():
 
 
 def _format_label(item):
+    title, langs = split_title(item.get('title', ''))
     parts = []
     if item.get('position'):
         parts.append('%s.' % item['position'])
-    parts.append(item.get('title', ''))
+    parts.append(title)
     if item.get('year'):
         parts.append('(%s)' % item['year'])
+    if langs:
+        parts.append('[B]%s[/B]' % short_langs(langs))
     if item.get('csfd_rating'):
         parts.append('[COLOR orange]%s[/COLOR]' % item['csfd_rating'])
     if item.get('csfd_votes'):
@@ -93,7 +97,7 @@ def _format_label(item):
 
 def _build_info(item):
     info = {
-        'title': item.get('title', ''),
+        'title': split_title(item.get('title', ''))[0],
         'mediatype': item.get('mediatype', 'movie'),
     }
 
@@ -116,12 +120,11 @@ def _build_info(item):
     elif item.get('sc_genre'):
         info['genre'] = item['sc_genre']
 
-    if item.get('country'):
-        info['country'] = item['country']
-    elif item.get('sc_country'):
-        info['country'] = item['sc_country']
+    country = split_origin(item.get('country'))[0] or item.get('sc_country')
+    if country:
+        info['country'] = country
 
-    plot = item.get('plot') or item.get('sc_plot') or ''
+    plot = tidy_text(item.get('plot') or item.get('sc_plot'))
     if plot:
         info['plot'] = plot
         info['plotoutline'] = plot[:240]
@@ -130,15 +133,31 @@ def _build_info(item):
         info['originaltitle'] = item['original_title']
 
     if item.get('tvshowtitle'):
-        info['tvshowtitle'] = item['tvshowtitle']
+        info['tvshowtitle'] = split_title(item['tvshowtitle'])[0]
 
     return info
 
 
+def _build_properties(item):
+    # Separate texts for the info panel of skin.kolop
+    langs = split_title(item.get('title', ''))[1]
+    _country, years, runtime = split_origin(item.get('country'))
+    return {
+        'kolop_langs': short_langs(langs),
+        'kolop_meta': join_parts(years or item.get('year', ''), runtime),
+    }
+
+
+def _picture(url):
+    # CSFD sends an empty inline picture for a title that has no poster there
+    return '' if (url or '').startswith('data:') else url
+
+
 def _build_art(item):
     art = {}
-    poster = item.get('poster') or item.get('sc_poster')
-    fanart = item.get('fanart') or item.get('sc_fanart') or poster
+    poster = _picture(item.get('poster')) or item.get('sc_poster')
+    # Stream Cinema has a landscape picture, CSFD only offers the poster
+    fanart = item.get('sc_fanart') or _picture(item.get('fanart')) or poster
     if poster:
         art['poster'] = poster
         art['thumb'] = poster
@@ -199,12 +218,17 @@ def show_source(source_key, silent=False, item_limit=None):
     for item in items:
         li = xbmcgui.ListItem(label=_format_label(item))
         li.setInfo('video', _build_info(item))
+        li.setProperties(_build_properties(item))
         art = _build_art(item)
         if art:
             li.setArt(art)
 
         if item.get('csfd_url'):
-            reviews_url = build_url(action='reviews', csfd_url=item['csfd_url'], title=item.get('title', ''))
+            reviews_url = build_url(
+                action='reviews',
+                csfd_url=item['csfd_url'],
+                title=split_title(item.get('title', ''))[0]
+            )
             review_count = len(item.get('reviews', []))
             label = L(30004) % review_count if review_count else L(30005)
             li.addContextMenuItems([(label, 'RunPlugin(%s)' % reviews_url)])

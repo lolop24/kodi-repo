@@ -1,20 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<addon id="skin.kolop" version="1.1.7" name="Kolop Skin" provider-name="lolop24">
+<addon id="skin.kolop" version="1.2.1" name="Kolop Skin" provider-name="lolop24">
 	<requires>
 		<import addon="xbmc.gui" version="5.17.0"/>
-		<import addon="plugin.video.kolop" version="1.2.2"/>
+		<import addon="plugin.video.kolop" version="1.2.4"/>
 	</requires>
 	<extension point="xbmc.gui.skin" debugging="false">
 		<res width="1920" height="1080" aspect="16:9" default="true" folder="xml" />
 	</extension>
 	<extension point="xbmc.addon.metadata">
 		<summary lang="en_GB">Dedicated Kolop skin with fast home widgets</summary>
-		<summary lang="sk">Samostatny Kolop skin s rychlymi home widgetmi</summary>
-		<summary lang="cs_CZ">Samostatny Kolop skin s rychlymi home widgety</summary>
+		<summary lang="sk">Samostatný Kolop skin s rýchlymi widgetmi na domovskej obrazovke</summary>
+		<summary lang="cs_CZ">Samostatný Kolop skin s rychlými widgety na domovské obrazovce</summary>
 		<description lang="en_GB">A dedicated Kodi skin for Kolop focused on fast startup, lazy home widgets, and CSFD-sorted movies and series.</description>
-		<description lang="sk">Samostatny Kodi skin pre Kolop zamerany na rychly start, lazy home widgety a filmy so serialmi zoradenymi podla CSFD.</description>
-		<description lang="cs_CZ">Samostatny Kodi skin pro Kolop zamereny na rychly start, lazy home widgety a filmy se serialy serazenymi podle CSFD.</description>
-		<news>v1.1.5 (2026-04-08)
+		<description lang="sk">Samostatný Kodi skin pre Kolop zameraný na rýchly štart a na filmy a seriály zoradené podľa ČSFD.</description>
+		<description lang="cs_CZ">Samostatný Kodi skin pro Kolop zaměřený na rychlý start a na filmy a seriály seřazené podle ČSFD.</description>
+		<news>v1.2.1 (2026-12-25)
+ - The info panel shows the country also for CSFD rankings (plugin.video.csfd-rebricek 12.10.3)
+v1.2.0 (2026-12-24)
+ - One info panel for all home rows with a clean title, coloured rating, length, genre, country, languages and the full plot; the menu no longer shows through it
+ - The picture of the focused title is shown in the background of the home screen (Skin settings - Artwork switches it off)
+ - Ratings use the CSFD colours and sit in the corner of the poster
+ - Slovak and Czech texts have diacritics and skin settings without any effect are gone
+v1.1.5 (2026-04-08)
  - Reworked Skin Settings so the visible Kolop and Stream Cinema options now map to the active home sections instead of the legacy Estuary home toggles
  - Unified the autoscroll setting key across the skin so the Auto Scroll toggle affects the related list, poster, fanart and PVR views consistently
 v1.1.4 (2026-04-07)

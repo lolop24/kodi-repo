@@ -40,6 +40,7 @@ WORK_DIR = os.path.join(PROFILE_DIR, "generated")
 ACTIVE_JOB_PATH = os.path.join(PROFILE_DIR, "active_embedded_dual_job.json")
 MEDIA_RELAY_STATE_PATH = os.path.join(PROFILE_DIR, "media_relay_state.json")
 MEDIA_RELAY_REGISTRY_PATH = os.path.join(PROFILE_DIR, "media_relay_registry.json")
+LOGSENDER_ADDON_ID = "service.lolop-logsender"
 MEDIA_RELAY_TOKEN = uuid.uuid4().hex + uuid.uuid4().hex
 
 
@@ -48,11 +49,24 @@ def log(message, level=xbmc.LOGINFO):
 
 
 def get_setting(name, default=""):
+    # A new object each time: an Addon object keeps the settings from the time it was created.
+    addon = xbmcaddon.Addon(SCRIPT_ID)
     try:
-        value = ADDON.getSettingString(name)
+        value = addon.getSettingString(name)
     except Exception:
-        value = ADDON.getSetting(name)
+        value = addon.getSetting(name)
     return value if value != "" else default
+
+
+def get_helper_setting(name):
+    """Same fallback to Log Sender as in default.py."""
+    value = get_setting(name, "").strip()
+    if value:
+        return value
+    try:
+        return (xbmcaddon.Addon(LOGSENDER_ADDON_ID).getSetting(name) or "").strip()
+    except Exception:
+        return ""
 
 
 def read_active_job():
@@ -121,6 +135,14 @@ def current_playback_path():
         return ""
 
 
+def job_is_current(record):
+    """The helper can take long to answer; meanwhile the user may start another job or another video."""
+    if read_active_job().get("job_id") != record.get("job_id"):
+        return False
+    expected_path = str(record.get("playback_path") or "").strip()
+    return not expected_path or expected_path == current_playback_path()
+
+
 def safe_int(value, default=0):
     try:
         return int(value)
@@ -129,7 +151,7 @@ def safe_int(value, default=0):
 
 
 def helper_host_for_ip_detection():
-    helper_url = get_setting("helper_url", "").strip()
+    helper_url = get_helper_setting("helper_url")
     if helper_url and not helper_url.startswith(("http://", "https://")):
         helper_url = "http://" + helper_url
     try:
@@ -259,6 +281,13 @@ class KodiMediaRelayHandler(BaseHTTPRequestHandler):
             self.send_error(502, "Local Kodi stream relay failed: %s" % exc)
             return
 
+        upstream = None
+        try:
+            upstream = socket.fromfd(response.fileno(), socket.AF_INET, socket.SOCK_STREAM)
+            self.server.track_socket(upstream)
+        except Exception:
+            pass  # empty answer, nothing to wait for
+
         try:
             self.send_response(status)
             for name, value in response_headers.items():
@@ -274,9 +303,12 @@ class KodiMediaRelayHandler(BaseHTTPRequestHandler):
                 if not chunk:
                     break
                 self.wfile.write(chunk)
-        except (BrokenPipeError, ConnectionResetError):
+        except OSError:
             pass
         finally:
+            if upstream is not None:
+                self.server.untrack_socket(upstream)
+                upstream.close()
             try:
                 response.close()
             except Exception:
@@ -287,11 +319,42 @@ class KodiMediaRelayServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
+    def __init__(self, *args, **kwargs):
+        self.open_sockets = set()
+        self.open_sockets_lock = threading.Lock()
+        super().__init__(*args, **kwargs)
 
-def start_media_relay():
+    def track_socket(self, sock):
+        with self.open_sockets_lock:
+            self.open_sockets.add(sock)
+
+    def untrack_socket(self, sock):
+        with self.open_sockets_lock:
+            self.open_sockets.discard(sock)
+
+    def process_request(self, request, client_address):
+        self.track_socket(request)
+        super().process_request(request, client_address)
+
+    def shutdown_request(self, request):
+        self.untrack_socket(request)
+        super().shutdown_request(request)
+
+    def close_connections(self):
+        """Wake up handler threads: Kodi waits for every thread of the add-on when it exits."""
+        with self.open_sockets_lock:
+            for sock in self.open_sockets:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+
+def start_media_relay(quiet=False):
     ip = local_lan_ip()
     if not ip:
-        log("media relay disabled: could not determine Kodi LAN IP", xbmc.LOGWARNING)
+        if not quiet:
+            log("media relay disabled: could not determine Kodi LAN IP", xbmc.LOGWARNING)
         remove_file(MEDIA_RELAY_STATE_PATH)
         return None
     try:
@@ -326,10 +389,13 @@ def stop_media_relay(server):
         server.server_close()
     except Exception:
         pass
+    server.close_connections()
     log("media relay stopped")
 
 
 def notify_once(record, key, message, icon=xbmcgui.NOTIFICATION_WARNING):
+    if not job_is_current(record):
+        return record
     now = int(time.time())
     last = safe_int(record.get(key), 0)
     if now - last < 60:
@@ -341,14 +407,16 @@ def notify_once(record, key, message, icon=xbmcgui.NOTIFICATION_WARNING):
 
 
 def load_new_helper_chunk(record):
-    helper_url = str(record.get("helper_url") or get_setting("helper_url", "")).strip()
-    helper_token = get_setting("helper_token", "").strip()
+    helper_url = str(record.get("helper_url") or get_helper_setting("helper_url")).strip()
+    helper_token = get_helper_setting("helper_token")
     job_id = str(record.get("job_id") or "").strip()
     if not helper_url or not job_id:
         clear_active_job()
         return
 
     job = get_helper_embedded_dual_job(helper_url, helper_token, job_id, timeout=20)
+    if not job_is_current(record):
+        return
     status = str(job.get("status") or "").strip().lower()
     error = str(job.get("error") or "").strip()
     if status == "failed":
@@ -377,6 +445,8 @@ def load_new_helper_chunk(record):
         version=version,
         timeout=45,
     )
+    if not job_is_current(record):
+        return
     xbmc.Player().setSubtitles(subtitle_path)
     record["last_loaded_seconds"] = ready_seconds
     record["last_version"] = version
@@ -392,6 +462,7 @@ def main():
     os.makedirs(WORK_DIR, exist_ok=True)
     monitor = xbmc.Monitor()
     relay_server = start_media_relay()
+    last_relay_start = int(time.time())
     last_relay_cleanup = 0
     log("started")
 
@@ -401,6 +472,11 @@ def main():
                 break
 
             now = int(time.time())
+            if relay_server is None and now - last_relay_start >= 30:
+                # Kodi often starts before the network is up.
+                relay_server = start_media_relay(quiet=True)
+                last_relay_start = now
+
             if now - last_relay_cleanup > 60:
                 cleanup_media_relay_registry()
                 last_relay_cleanup = now
@@ -428,6 +504,8 @@ def main():
                     "Helper dual subtitle update failed: %s" % exc,
                 )
                 log("Helper dual subtitle update failed: %s" % exc, xbmc.LOGWARNING)
+                if exc.code == 404 and job_is_current(record):
+                    clear_active_job()  # the helper no longer knows the job, asking again is useless
             except Exception as exc:
                 record = notify_once(
                     record,

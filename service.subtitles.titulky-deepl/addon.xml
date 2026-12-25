@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="service.subtitles.titulky-deepl"
        name="Titulky DeepL"
-       version="0.5.1"
+       version="0.5.2"
        provider-name="Codex">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
@@ -20,6 +20,17 @@
   <extension point="xbmc.addon.metadata">
     <summary lang="en_gb">Create Czech/Slovak plus Ukrainian bilingual subtitles with DeepL</summary>
     <description lang="en_gb">Finds nearby or currently loaded subtitle files, sends their subtitle text to the DeepL API, writes a bilingual subtitle file that keeps the original lines and adds Ukrainian translations underneath, then returns it through Kodi's subtitle search flow.</description>
+    <news>v0.5.2 (2026-12-25)
+ - Files in windows-1250 are no longer mistaken for UTF-16, which gave an empty or unreadable result
+ - Cancel really stops the translation, a busy DeepL server is asked again instead of losing the whole translation
+ - WebVTT times without hours are read correctly, &lt;i&gt; and &lt;font&gt; are no longer shown as text
+ - The language is recognised by whole words, so names like "Princess" or "Slow Horses" do not decide it
+ - A half-written file is never offered as a finished translation, a file without subtitles gives a clear message
+ - File names with "%20" and subtitles on network drives work
+ - An unexpected error no longer leaves the subtitle dialog waiting
+ - New icon
+ - The setting for the preferred source language works
+    </news>
     <platform>all</platform>
     <license>MIT</license>
     <assets>

@@ -861,6 +861,7 @@
 					<param name="width" value="522" />
 				</include>
 				<control type="fixedlist" id="9000">
+					<animation effect="fade" start="100" end="0" time="200" condition="Control.IsVisible(29900)">Conditional</animation>
 					<left>0</left>
 					<top>240</top>
 					<width>462</width>
@@ -950,13 +951,14 @@
 							<label>$LOCALIZE[31510]</label>
 							<onclick>ActivateWindow(Videos,plugin://plugin.video.csfd-rebricek.lite/,return)</onclick>
 							<property name="menu_id">$NUMBER[26001]</property>
-							<thumb>icons/sidemenu/movies.png</thumb>
+							<thumb>icons/sidemenu/favourites.png</thumb>
 							<property name="id">csfd</property>
 							<visible>Skin.HasSetting(csfd_home)</visible>
 						</item>
 					</content>
 				</control>
 				<control type="grouplist" id="700">
+					<animation effect="fade" start="100" end="0" time="200" condition="Control.IsVisible(29900)">Conditional</animation>
 					<orientation>horizontal</orientation>
 					<itemgap>0</itemgap>
 					<left>-8</left>

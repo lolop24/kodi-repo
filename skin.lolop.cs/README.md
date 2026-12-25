@@ -1,4 +1,4 @@
-# skin.kolop
+# skin.lolop.cs
 **Samostatny Kolop skin pre Kodi Omega**
 
 Verzia 0.1.0

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="32000">
+    <setting id="deepl_api_key" type="text" option="hidden" label="32003" default=""/>
+    <setting id="deepl_api_base_url" type="text" label="32005" default=""/>
+    <setting id="source_language" type="select" label="32007" values="Auto|Czech|Slovak" default="Auto"/>
+    <setting type="lsep" label="32050"/>
+    <setting id="os_username" type="text" label="32051" default=""/>
+    <setting id="os_password" type="text" option="hidden" label="32052" default=""/>
+    <setting id="auto_upload" type="bool" label="32053" default="false"/>
+    <setting id="auto_submit" type="bool" label="32054" default="false"/>
+    <setting id="uploader_path" type="text" label="32055" default=""/>
+    <setting id="mark_machine_translated" type="bool" label="32056" default="true"/>
+  </category>
+</settings>

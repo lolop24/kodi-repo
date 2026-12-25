@@ -121,14 +121,12 @@
 	</include>
 	<include name="UserRatingContent">
 		<visible>!String.IsEmpty($PARAM[infolabel])</visible>
-		<control type="image">
-			<left>3</left>
-			<top>-3</top>
-			<width>44</width>
-			<height>44</height>
-			<aspectratio>keep</aspectratio>
-			<texture colordiffuse="FFBA0304">overlays/badge.png</texture>
-		</control>
+		<include content="KolopRatingColors">
+			<param name="infolabel" value="$PARAM[infolabel]" />
+			<param name="texture" value="overlays/badge.png" />
+			<param name="left" value="3" />
+			<param name="top" value="-3" />
+		</include>
 		<control type="label">
 			<left>3</left>
 			<top>-3</top>

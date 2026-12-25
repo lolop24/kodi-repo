@@ -1,0 +1,54 @@
+# ČSFD Rebríček - Slovenské preklady
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: sk\n"
+
+msgctxt "#30001"
+msgid "ČSFD Rankings"
+msgstr "ČSFD Rebríčky"
+
+msgctxt "#30002"
+msgid "Movies"
+msgstr "Filmy"
+
+msgctxt "#30003"
+msgid "TV Series"
+msgstr "Seriály"
+
+msgctxt "#30004"
+msgid "Seasons"
+msgstr "Série"
+
+msgctxt "#30005"
+msgid "Failed to load data."
+msgstr "Nepodarilo sa načítať dáta."
+
+msgctxt "#30006"
+msgid "No reviews."
+msgstr "Žiadne recenzie."
+
+msgctxt "#30007"
+msgid "ČSFD Reviews (%d)"
+msgstr "Recenzie ČSFD (%d)"
+
+msgctxt "#30008"
+msgid "Load ČSFD reviews"
+msgstr "Načítať recenzie ČSFD"
+
+msgctxt "#30009"
+msgid "Reviews: %s (%d)"
+msgstr "Recenzie: %s (%d)"
+
+msgctxt "#30010"
+msgid "Next → (%d remaining)"
+msgstr "Ďalšie → (%d zostáva)"
+
+msgctxt "#30011"
+msgid "Year from"
+msgstr "Rok od"
+
+msgctxt "#30012"
+msgid "Loading plots and reviews... (%d/%d)"
+msgstr "Načítavam popisy a recenzie... (%d/%d)"

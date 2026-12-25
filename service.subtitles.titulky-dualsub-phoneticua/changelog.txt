@@ -1,0 +1,31 @@
+v1.6.6 (2026-04-03)
+- added a separate Slovak style switch: Simple (recommended) or Precise
+- simple Slovak mode now favors faster Cyrillic reading over narrower phonetic detail
+
+v1.6.5 (2026-04-03)
+- split phonetic rewriting into clearer Czech and Slovak profiles
+- auto mode now locks one profile for the whole subtitle instead of mixing by word
+
+v1.6.4 (2026-04-03)
+- improved Czech and Slovak phonetic rewrite rules using researched practical-transcription patterns
+- better handling for Czech ě, Slovak ia/ie/iu, soft consonants, and Ji- forms
+
+v1.6.3 (2026-04-01)
+- Swapped subtitle lanes so Czech or Slovak is shown on top and Ukrainian phonetic on bottom
+
+v1.6.2 (2026-03-31)
+- Repackaged build after Raspberry Pi search-speed improvements
+
+v1.6.1 (2026-03-31)
+- Added fast search mode for Raspberry Pi and other slower devices
+- Reduced provider wait times and stopped blocking on slow searches
+- Reused cached file metadata and skipped remote movie hashing in fast mode
+
+v1.6.0 (2026-03-31)
+- Standalone phonetic-UA addon cleaned up around a single flow
+- Removed legacy multi-select and TVSubtitles leftovers
+- One selected Czech or Slovak subtitle now downloads, generates phonetic Ukrainian, and merges automatically
+- Improved Cyrillic subtitle encoding handling for generated phonetic files
+
+v1.5.0 (2026-03-31)
+- Initial standalone phonetic-UA build

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+    <category label="Dual Subtitles">
+        <setting id="dualsub_enable" type="bool" label="Enable Dual Subtitles" default="true"/>
+        <setting id="dualsub_swap" type="bool" label="Swap Top/Bottom globally" default="false"/>
+        <setting id="subtitle_locations" type="select" label="Position layout" values="Bottom-Top|Bottom Left-Right|Bottom-Bottom" default="0"/>
+        <setting id="autoShft" type="bool" label="Auto time sync" default="true"/>
+        <setting id="autoShftAmt" type="number" label="Sync threshold (ms)" default="500"/>
+        <setting id="minTime" type="number" label="Minimum display time (ms)" default="0"/>
+        <setting type="lsep"/>
+        <setting id="bottom_source" type="select" label="Bottom subtitle source" values="OS (OpenSubtitles)|TK (Titulky.com)|Both" default="2"/>
+        <setting id="top_source" type="select" label="Top subtitle source" values="OS (OpenSubtitles)|TK (Titulky.com)|Both" default="2"/>
+        <setting type="lsep"/>
+        <setting label="--- Bottom subtitle (always Yellow) ---" type="lsep"/>
+        <setting id="bottom_font" type="select" label="Font" values="Arial|Verdana|DejaVu Sans|&lt;Kodi Subtitles Font&gt;" default="0"/>
+        <setting id="bottom_characterset" type="select" label="Character set" values="Auto Chardet|UTF8|Central Europe (Windows)|Central Europe (ISO)|Cyrillic (Windows)|Cyrillic (ISO)|Western Europe (Windows)" default="0"/>
+        <setting id="bottom_fontsize" type="slider" label="Font size" range="12,1,30" option="int" default="17"/>
+        <setting id="bottom_bold" type="bool" label="Bold" default="true"/>
+        <setting id="bottom_background" type="bool" label="Background box" default="false"/>
+        <setting id="bottom_shadow" type="slider" label="Shadow" range="0,1,3" option="int" default="0"/>
+        <setting id="bottom_outline" type="slider" label="Outline" range="0,1,5" option="int" default="1"/>
+        <setting id="bottom_verticalmargin" type="slider" label="Vertical margin" range="-100,1,100" option="int" default="10"/>
+        <setting type="lsep"/>
+        <setting label="--- Top subtitle (always White) ---" type="lsep"/>
+        <setting id="top_font" type="select" label="Font" values="Arial|Verdana|DejaVu Sans|&lt;Kodi Subtitles Font&gt;" default="0"/>
+        <setting id="top_characterset" type="select" label="Character set" values="Auto Chardet|UTF8|Central Europe (Windows)|Central Europe (ISO)|Cyrillic (Windows)|Cyrillic (ISO)|Western Europe (Windows)" default="0"/>
+        <setting id="top_fontsize" type="slider" label="Font size" range="12,1,30" option="int" default="17"/>
+        <setting id="top_bold" type="bool" label="Bold" default="true"/>
+        <setting id="top_background" type="bool" label="Background box" default="false"/>
+        <setting id="top_shadow" type="slider" label="Shadow" range="0,1,3" option="int" default="0"/>
+        <setting id="top_outline" type="slider" label="Outline" range="0,1,5" option="int" default="1"/>
+        <setting id="top_verticalmargin" type="slider" label="Vertical margin" range="-100,1,100" option="int" default="10"/>
+    </category>
+    <category label="OpenSubtitles.com">
+        <setting id="OSuser" type="text" label="Username" default=""/>
+        <setting id="OSpass" type="text" option="hidden" label="Password" default=""/>
+        <setting id="APIKey" type="text" option="hidden" visible="false" label="APIKey" default="qo2wQs1PXwIHJsXvIiWXu1ZbVjaboPh6"/>
+        <setting type="lsep"/>
+        <setting id="hearing_impaired" type="select" label="Hearing impaired" values="include|exclude|only" default="1"/>
+        <setting id="foreign_parts_only" type="select" label="Foreign parts only" values="include|exclude|only" default="1"/>
+        <setting id="machine_translated" type="select" label="Machine translated" values="include|exclude|only" default="1"/>
+        <setting id="ai_translated" type="select" label="AI translated" values="include|exclude|only" default="1"/>
+    </category>
+    <category label="Titulky.com">
+        <setting id="TKuser" type="text" label="Username" default=""/>
+        <setting id="TKpass" type="text" option="hidden" label="Password" default=""/>
+        <setting id="TKsearch_title_in_brackets" type="bool" label="Search title in brackets" default="false"/>
+        <setting id="TKtry_cleanup_title" type="bool" label="Try to clean up title" default="true"/>
+    </category>
+    <category label="TVsubtitles.net">
+        <setting id="tvs_enable" type="bool" label="Enable TVsubtitles.net" default="true"/>
+        <setting label="Searches TV shows automatically (Ukrainian, English and other languages)" type="lsep"/>
+        <setting label="Does not search Czech or Slovak (not available on TVsubtitles.net)" type="lsep"/>
+    </category>
+</settings>

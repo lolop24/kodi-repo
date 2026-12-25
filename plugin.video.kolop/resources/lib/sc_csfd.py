@@ -98,9 +98,12 @@ SOURCE_CONFIG = {
 }
 
 DETAIL_CACHE_TTL = 20 * 60 * 60
+DETAIL_CACHE_KEEP = 14 * 24 * 60 * 60  # older entries are deleted
 SEARCH_CACHE_TTL = 30 * 24 * 60 * 60
+SEARCH_CACHE_MISS_TTL = 24 * 60 * 60  # a new film may be added to CSFD tomorrow
 SOURCE_CACHE_TTL = 12 * 60 * 60
 SOURCE_WIDGET_FALLBACK_TTL = 20 * 60 * 60
+SOURCE_RETRY_DELAY = 10 * 60  # items saved while CSFD did not answer
 MAX_WORKERS = 6
 PREWARM_WIDGET_LIMIT = 25
 PREWARM_SOURCES = (
@@ -115,6 +118,10 @@ DETAIL_CACHE_NAME = 'detail_cache.json'
 SEARCH_CACHE_NAME = 'search_cache.json'
 DETAIL_CACHE_LOCK = threading.Lock()
 SEARCH_CACHE_LOCK = threading.Lock()
+
+
+class CsfdUnavailable(Exception):
+    """CSFD did not answer; this says nothing about the title itself."""
 
 
 def log(message, level=xbmc.LOGINFO):
@@ -184,6 +191,14 @@ def _md5(value):
     return hashlib.md5(value.encode('utf-8')).hexdigest()
 
 
+def _update_cache(name, key, entry, max_age):
+    """Add one entry; entries older than max_age are deleted so that the file stays small."""
+    oldest = time.time() - max_age
+    cache = {k: v for k, v in _load_json(name).items() if v.get('ts', 0) > oldest}
+    cache[key] = entry
+    _save_json(name, cache)
+
+
 def _source_cache_name(source_key, item_limit):
     return 'source_cache_%s_%s.json' % (resolve_source_key(source_key), _resolve_limit(item_limit))
 
@@ -205,9 +220,13 @@ def _load_source_cache(source_key, item_limit, max_age=None):
     return items
 
 
-def _save_source_cache(source_key, item_limit, items):
+def _source_cache_ts(source_key, item_limit):
+    return float(_load_json(_source_cache_name(source_key, item_limit)).get('ts', 0) or 0)
+
+
+def _save_source_cache(source_key, item_limit, items, ts=None):
     _save_json(_source_cache_name(source_key, item_limit), {
-        'ts': time.time(),
+        'ts': time.time() if ts is None else ts,
         'items': items,
     })
 
@@ -417,6 +436,7 @@ def _extract_json_ld(soup):
 def _extract_titles(soup):
     original_title = ''
     english_title = ''
+    local_title = ''
     english_countries = {'usa', 'velka britanie', 'kanada', 'australie', 'irsko', 'novy zeland'}
 
     names_ul = soup.select_one('ul.film-names')
@@ -433,12 +453,15 @@ def _extract_titles(soup):
         title = re.sub(r'\s*\((vice|mene)\)\s*$', '', li.get_text(' ', strip=True)).strip()
         if not title:
             continue
-        if not original_title:
-            original_title = title
+        # The first name is often a Czech or Slovak alternative one
+        if country in ('cesko', 'slovensko'):
+            local_title = local_title or title
+        else:
+            original_title = original_title or title
         if country in english_countries or 'anglick' in info_hint:
-            english_title = title
+            english_title = english_title or title
 
-    return original_title, english_title
+    return original_title or local_title, english_title
 
 
 def _extract_reviews(soup):
@@ -474,6 +497,8 @@ def _best_poster(soup, ld_data):
                 if url:
                     return 'https:' + url if url.startswith('//') else url
         src = image.get('src', '')
+        if src.startswith('data:'):
+            return ''  # an empty picture: no poster on CSFD, Stream Cinema's is used
         if src:
             return 'https:' + src if src.startswith('//') else src
 
@@ -579,20 +604,27 @@ def _fetch_detail_from_url(csfd_url):
     try:
         response = _session_get(csfd_url, timeout=15)
         detail = _parse_detail(response.text, response.url)
+        if not detail['title']:
+            raise CsfdUnavailable('not a film page')
         detail['ts'] = now
         with DETAIL_CACHE_LOCK:
-            cache = _load_json(DETAIL_CACHE_NAME)
-            cache[cache_key] = detail
-            _save_json(DETAIL_CACHE_NAME, cache)
+            _update_cache(DETAIL_CACHE_NAME, cache_key, detail, DETAIL_CACHE_KEEP)
         return detail
-    except requests.RequestException as exc:
+    except (requests.RequestException, CsfdUnavailable) as exc:
         log('CSFD detail fetch failed for %s: %s' % (csfd_url, exc), xbmc.LOGWARNING)
-        return entry or {}
+        if entry:
+            return entry
+        response = getattr(exc, 'response', None)
+        if response is not None and response.status_code == 404:
+            return {}
+        raise CsfdUnavailable(csfd_url)
 
 
 def fetch_single_reviews(csfd_url):
-    detail = _fetch_detail_from_url(csfd_url)
-    return detail.get('reviews', []) if detail else []
+    try:
+        return _fetch_detail_from_url(csfd_url).get('reviews', [])
+    except CsfdUnavailable:
+        return []
 
 
 def _build_search_candidates(item):
@@ -638,14 +670,18 @@ def _search_csfd(query, year=''):
     with SEARCH_CACHE_LOCK:
         cache = _load_json(SEARCH_CACHE_NAME)
         entry = cache.get(cache_key)
-    if entry and (now - entry.get('ts', 0)) < SEARCH_CACHE_TTL:
-        return entry.get('result')
+    if entry:
+        max_age = SEARCH_CACHE_TTL if entry.get('result') else SEARCH_CACHE_MISS_TTL
+        if (now - entry.get('ts', 0)) < max_age:
+            return entry.get('result')
 
     result = None
     try:
         url = '%s/hledat/?q=%s' % (CSFD_BASE, quote_plus(query))
         response = _session_get(url, timeout=15)
         soup = BeautifulSoup(response.text, 'html.parser')
+        if not soup.select_one('h1'):
+            raise CsfdUnavailable('not a search page')
         best_score = 0.0
         for article in soup.select('article.article'):
             title_el = article.select_one('a.film-title-name')
@@ -669,11 +705,10 @@ def _search_csfd(query, year=''):
             result = None
     except requests.RequestException as exc:
         log('CSFD search failed for %s: %s' % (query, exc), xbmc.LOGWARNING)
+        raise CsfdUnavailable(query)
 
     with SEARCH_CACHE_LOCK:
-        cache = _load_json(SEARCH_CACHE_NAME)
-        cache[cache_key] = {'result': result, 'ts': now}
-        _save_json(SEARCH_CACHE_NAME, cache)
+        _update_cache(SEARCH_CACHE_NAME, cache_key, {'result': result, 'ts': now}, SEARCH_CACHE_TTL)
     return result
 
 
@@ -784,6 +819,11 @@ def _normalize_item(raw_item, source_key):
     }
 
 
+def _is_title(item):
+    # Stream Cinema also lists menu entries such as "Pokrocily filter"
+    return bool(item.get('unique_ids') or item.get('year'))
+
+
 def _fetch_sc_items_once(source_key, item_limit=None):
     resolved_key = resolve_source_key(source_key)
     limit = _resolve_limit(item_limit)
@@ -810,7 +850,7 @@ def _fetch_sc_items_once(source_key, item_limit=None):
         log('Files.GetDirectory failed: %s' % response['error'], xbmc.LOGERROR)
         return []
     items = [_normalize_item(item, resolved_key) for item in response.get('result', {}).get('files', [])]
-    return items[:limit]
+    return [item for item in items if _is_title(item)][:limit]
 
 
 def fetch_sc_items(source_key, item_limit=None, retry_delays=None):
@@ -877,7 +917,7 @@ def _sort_key(item):
 
 def _with_positions(items):
     prepared = []
-    for index, item in enumerate(items, start=1):
+    for index, item in enumerate(filter(_is_title, items), start=1):
         clone = dict(item)
         clone['position'] = str(index)
         prepared.append(clone)
@@ -946,7 +986,9 @@ def _merge_virtual_items(source_key, progress_cb=None, item_limit=None, prefer_w
 
     deduped.sort(key=_sort_key)
     deduped = deduped[:limit]
-    _save_source_cache(resolved_key, limit, deduped)
+    # Not newer than its parts, one of which may have to be loaded again soon
+    ts = min(_source_cache_ts(child_key, child_limit) for child_key in config['virtual_children'])
+    _save_source_cache(resolved_key, limit, deduped, ts)
     return deduped
 
 
@@ -986,6 +1028,7 @@ def _build_source_items(source_key, progress_cb=None, item_limit=None, prefer_wi
     with ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(source_items))) as pool:
         futures = {pool.submit(_match_to_csfd, item): index for index, item in enumerate(source_items)}
         canceled = False
+        failed = False
         done = 0
         for future in as_completed(futures):
             index = futures[future]
@@ -994,6 +1037,7 @@ def _build_source_items(source_key, progress_cb=None, item_limit=None, prefer_wi
             except Exception as exc:
                 log('Worker failed for %s: %s' % (source_items[index].get('title', ''), exc), xbmc.LOGWARNING)
                 detail = {}
+                failed = True
             enriched[index] = _merge_item(dict(source_items[index]), detail)
             done += 1
             if progress_cb and progress_cb(done, len(source_items)):
@@ -1004,7 +1048,12 @@ def _build_source_items(source_key, progress_cb=None, item_limit=None, prefer_wi
                 future.cancel()
 
     enriched.sort(key=_sort_key)
-    _save_source_cache(resolved_key, limit, enriched)
+    if canceled:
+        return enriched  # incomplete: load the rest next time
+    ts = time.time()
+    if failed:
+        ts += SOURCE_RETRY_DELAY - SOURCE_WIDGET_FALLBACK_TTL
+    _save_source_cache(resolved_key, limit, enriched, ts)
     return enriched
 
 

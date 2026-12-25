@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addons>
-    <addon id="plugin.video.csfd-rebricek" name="ČSFD Rebríček" version="12.10.2" provider-name="CSFD-SC-Bridge">
+    <addon id="plugin.video.csfd-rebricek" name="ČSFD Rebríček" version="12.10.3" provider-name="CSFD-SC-Bridge">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
             <import addon="xbmc.addon" version="21.0.0" />
@@ -17,10 +17,24 @@
             <description lang="en_gb">Browse top movies, series and seasons from ČSFD rankings filtered by year. Each item shows rating, plot and reviews. Click any title to instantly search it in Stream Cinema.</description>
             <description lang="sk">Prehliadaj rebríčky filmov, seriálov a sérií z ČSFD s filtrom od roku. Každá položka zobrazuje hodnotenie, plot a recenzie. Kliknutím na titul sa otvorí vyhľadávanie priamo vo Stream Cinema.</description>
             <description lang="cs">Procházej žebříčky filmů, seriálů a sérií z ČSFD s filtrem od roku. Každá položka zobrazuje hodnocení, popis a recenze. Kliknutím na titul se otevře vyhledávání přímo ve Stream Cinema.</description>
+            <news>v12.10.3 (2026-12-25)
+     - Country and genres are separate again ("USADrama") and the first genre is no longer lost
+     - A failed ranking page no longer replaces a good one
+     - An outage of CSFD no longer hides ratings and plots for hours or weeks: it is not saved as a result and is tried again soon
+     - The cache with film details no longer grows without limit, which slowed down the home rows
+     - The original title is no longer mistaken for a Czech alternative one when searching in Stream Cinema
+     - Plots and reviews no longer have spaces before punctuation
+            </news>
             <platform>all</platform>
+            <license>GPL-2.0-or-later</license>
+            <source>https://github.com/lolop24/kodi-repo</source>
+            <assets>
+                <icon>resources/icon.png</icon>
+                <fanart>resources/fanart.jpg</fanart>
+            </assets>
         </extension>
     </addon>
-    <addon id="plugin.video.csfd-rebricek.lite" name="CSFD Rebricek Lite" version="1.0.0" provider-name="CSFD-SC-Bridge">
+    <addon id="plugin.video.csfd-rebricek.lite" name="CSFD Rebricek Lite" version="1.0.1" provider-name="CSFD-SC-Bridge">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
             <import addon="xbmc.addon" version="21.0.0" />
@@ -32,20 +46,33 @@
         </extension>
         <extension point="xbmc.addon.metadata">
             <summary lang="en_gb">Lightweight CSFD rankings for Stream Cinema</summary>
-            <summary lang="sk">Odlahcene CSFD rebricky pre Stream Cinema</summary>
-            <summary lang="cs">Odlehcene CSFD zebricky pro Stream Cinema</summary>
+            <summary lang="sk">Odľahčené ČSFD rebríčky pre Stream Cinema</summary>
+            <summary lang="cs">Odlehčené ČSFD žebříčky pro Stream Cinema</summary>
             <description lang="en_gb">A lighter CSFD rankings addon tuned for faster home widgets and smaller ranking pages while keeping direct Stream Cinema search.</description>
-            <description lang="sk">Odlahceny addon s CSFD rebrickami upraveny pre rychlejsie home widgety a mensie stranky rebrickov pri zachovani priameho vyhladavania v Stream Cinema.</description>
-            <description lang="cs">Odlehceny addon s CSFD zebricky upraveny pro rychlejsi home widgety a mensi stranky zebricku pri zachovani primeho vyhledavani ve Stream Cinema.</description>
-            <news>v1.0.0 (2026-04-08)
+            <description lang="sk">Odľahčený doplnok s ČSFD rebríčkami upravený pre rýchlejšie widgety na domovskej obrazovke a menšie stránky rebríčkov, so zachovaným priamym vyhľadávaním v Stream Cinema.</description>
+            <description lang="cs">Odlehčený doplněk s ČSFD žebříčky upravený pro rychlejší widgety na domovské obrazovce a menší stránky žebříčků, se zachovaným přímým vyhledáváním ve Stream Cinema.</description>
+            <news>v1.0.1 (2026-12-25)
+     - Country and genres are separate again ("USADrama") and the first genre is no longer lost
+     - A failed ranking page no longer replaces a good one
+     - An outage of CSFD no longer hides ratings and plots for hours or weeks: it is not saved as a result and is tried again soon
+     - The cache with film details no longer grows without limit, which slowed down the home rows
+     - The original title is no longer mistaken for a Czech alternative one when searching in Stream Cinema
+     - Slovak and Czech texts have diacritics
+    v1.0.0 (2026-04-08)
      - Added a Lite variant with smaller pages and lower worker pressure
      - Tuned ranking cache retention for faster repeated home loads
      - Kept CSFD metadata and direct Stream Cinema opening behavior
             </news>
             <platform>all</platform>
+            <license>GPL-2.0-or-later</license>
+            <source>https://github.com/lolop24/kodi-repo</source>
+            <assets>
+                <icon>resources/icon.png</icon>
+                <fanart>resources/fanart.jpg</fanart>
+            </assets>
         </extension>
     </addon>
-    <addon id="plugin.video.kolop" name="Kolop" version="1.2.3" provider-name="lolop24">
+    <addon id="plugin.video.kolop" name="Kolop" version="1.2.5" provider-name="lolop24">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
             <import addon="xbmc.addon" version="21.0.0" />
@@ -58,12 +85,21 @@
         <extension point="xbmc.service" library="service.py" />
         <extension point="xbmc.addon.metadata">
             <summary lang="en_gb">Stream Cinema movies and series sorted by CSFD rating</summary>
-            <summary lang="sk">Filmy a serialy zo Stream Cinema zoradene podla CSFD</summary>
-            <summary lang="cs">Filmy a serialy ze Stream Cinema serazene podle CSFD</summary>
+            <summary lang="sk">Filmy a seriály zo Stream Cinema zoradené podľa ČSFD</summary>
+            <summary lang="cs">Filmy a seriály ze Stream Cinema seřazené podle ČSFD</summary>
             <description lang="en_gb">Loads new and recently added Stream Cinema movies and series, matches them against CSFD, enriches them with rating, votes, plot and reviews, then sorts the list in a CSFD-style order with cached widget results for faster home loading.</description>
             <description lang="sk">Nacita novinky a najnovsie pridane filmy a serialy zo Stream Cinema, sparuje ich s CSFD, doplni hodnotenie, hlasy, obsah a recenzie a potom ich zoradi v style CSFD. Pre home widgety pouziva vyslednu disk cache, aby sa nacitali rychlejsie.</description>
             <description lang="cs">Nacte novinky a nejnoveji pridane filmy a serialy ze Stream Cinema, sparuje je s CSFD, doplni hodnoceni, hlasy, obsah a recenze a potom je seradi ve stylu CSFD. Pro home widgety pouziva vyslednou disk cache, aby se nacitaly rychleji.</description>
-            <news>v1.2.3 (2026-04-08)
+            <news>v1.2.5 (2026-12-25)
+     - An outage of CSFD no longer hides ratings and plots for hours or weeks: it is not saved as a result and is tried again soon
+     - The cache with film details no longer grows without limit, which slowed down the home rows
+     - The original title is no longer mistaken for a Czech alternative one when searching in Stream Cinema
+     - A list whose loading was canceled is not saved as complete
+    v1.2.4 (2026-12-24)
+     - Titles no longer repeat the languages, the year and the genre; skin.kolop gets them as separate texts
+     - Fanart is the landscape picture from Stream Cinema instead of the poster
+     - Menu entries such as Pokrocily filter are no longer listed as titles
+    v1.2.3 (2026-04-08)
      - Startup prewarm now stays disabled automatically when skin.kolop.lite is the active skin
      - This keeps the full and lite Kolop stacks from warming in parallel on the same Kodi boot
     v1.2.2 (2026-04-07)
@@ -101,7 +137,7 @@
             </assets>
         </extension>
     </addon>
-    <addon id="plugin.video.kolop.lite" name="Kolop Lite" version="1.0.0" provider-name="lolop24">
+    <addon id="plugin.video.kolop.lite" name="Kolop Lite" version="1.1.0" provider-name="lolop24">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
             <import addon="xbmc.addon" version="21.0.0" />
@@ -114,12 +150,19 @@
         <extension point="xbmc.service" library="service.py" />
         <extension point="xbmc.addon.metadata">
             <summary lang="en_gb">Lite Stream Cinema movies and series sorted by CSFD rating</summary>
-            <summary lang="sk">Odlahcena verzia Stream Cinema filmov a serialov zoradenych podla CSFD</summary>
-            <summary lang="cs">Odlehcena verze Stream Cinema filmu a serialu serazenych podle CSFD</summary>
+            <summary lang="sk">Odľahčená verzia Kolopu: filmy a seriály zo Stream Cinema zoradené podľa ČSFD</summary>
+            <summary lang="cs">Odlehčená verze Kolopu: filmy a seriály ze Stream Cinema seřazené podle ČSFD</summary>
             <description lang="en_gb">A lighter Kolop variant focused on faster Kodi startup. It keeps CSFD-sorted movie and series rows, trims the home payload, and prewarms only the most important widgets.</description>
-            <description lang="sk">Odlahcena verzia Kolopu zamerana na rychlejsi start Kodi. Zachovava CSFD zoradenie pre filmy a serialy, zmensuje home payload a prewarmuje iba najdolezitejsie widgety.</description>
-            <description lang="cs">Odlehcena verze Kolopu zamerena na rychlejsi start Kodi. Zachovava CSFD razeni pro filmy a serialy, zmensuje home payload a prewarmuje jen nejdulezitejsi widgety.</description>
-            <news>v1.0.0 (2026-04-08)
+            <description lang="sk">Odľahčená verzia Kolopu zameraná na rýchlejší štart Kodi. Zachováva zoradenie filmov a seriálov podľa ČSFD, načítava menej položiek a vopred pripravuje iba najdôležitejšie riadky.</description>
+            <description lang="cs">Odlehčená verze Kolopu zaměřená na rychlejší start Kodi. Zachovává řazení filmů a seriálů podle ČSFD, načítá méně položek a předem připravuje jen nejdůležitější řádky.</description>
+            <news>v1.1.0 (2026-12-25)
+     - Titles without markup and repeated year, separate country, languages, years and length; menu entries of Stream Cinema are not listed as titles
+     - Titles without a poster on CSFD use the Stream Cinema poster
+     - An outage of CSFD no longer hides ratings and plots for hours or weeks: it is not saved as a result and is tried again soon
+     - The cache with film details no longer grows without limit, which slowed down the home rows
+     - The original title is no longer mistaken for a Czech alternative one when searching in Stream Cinema
+     - Slovak and Czech texts have diacritics
+    v1.0.0 (2026-04-08)
      - Added a startup-focused Lite variant with a lower default item limit and smaller prewarm set
      - Kept CSFD-sorted movie and series widgets while trimming the default home workload
      - Limited background warmup to the most important rows for faster cold starts
@@ -133,7 +176,7 @@
             </assets>
         </extension>
     </addon>
-    <addon id="plugin.video.lolop.cs" name="Lolop CS" version="1.0.0" provider-name="lolop24">
+    <addon id="plugin.video.lolop.cs" name="Lolop CS" version="1.1.0" provider-name="lolop24">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
             <import addon="xbmc.addon" version="21.0.0" />
@@ -146,12 +189,22 @@
         <extension point="xbmc.service" library="service.py" />
         <extension point="xbmc.addon.metadata">
             <summary lang="en_gb">Combined Stream Cinema and CSFD rankings in one addon</summary>
-            <summary lang="sk">Kombinovany Stream Cinema a CSFD rebricek v jednom addone</summary>
-            <summary lang="cs">Kombinovany Stream Cinema a CSFD zebricek v jednom addonu</summary>
+            <summary lang="sk">Stream Cinema a ČSFD rebríčky v jednom doplnku</summary>
+            <summary lang="cs">Stream Cinema a ČSFD žebříčky v jednom doplňku</summary>
             <description lang="en_gb">All-in-one Lolop CS addon: Stream Cinema sources sorted by CSFD plus full CSFD rankings (movies, series, seasons) with year filter. Powers skin.lolop.cs without needing two separate addons.</description>
-            <description lang="sk">All-in-one Lolop CS addon: Stream Cinema zdroje zoradene podla CSFD plus plne CSFD rebricky (filmy, serialy, serie) s filtrom od roku. Pohana skin.lolop.cs bez potreby dvoch samostatnych addonov.</description>
-            <description lang="cs">All-in-one Lolop CS addon: Stream Cinema zdroje serazene podle CSFD plus plne CSFD zebricky (filmy, serialy, serie) s filtrem od roku. Pohani skin.lolop.cs bez potreby dvou samostatnych addonu.</description>
-            <news>v1.0.0 (2026-04-25)
+            <description lang="sk">Lolop CS spája zdroje zo Stream Cinema zoradené podľa ČSFD a úplné ČSFD rebríčky (filmy, seriály, série) s filtrom od roku. Skinu skin.lolop.cs tak stačí jeden doplnok namiesto dvoch.</description>
+            <description lang="cs">Lolop CS spojuje zdroje ze Stream Cinema seřazené podle ČSFD a úplné ČSFD žebříčky (filmy, seriály, série) s filtrem od roku. Skinu skin.lolop.cs tak stačí jeden doplněk místo dvou.</description>
+            <news>v1.1.0 (2026-12-25)
+     - Titles without markup and repeated year, separate country, languages, years and length; menu entries of Stream Cinema are not listed as titles
+     - Titles without a poster on CSFD use the Stream Cinema poster
+     - Country and genres are separate again ("USADrama") and the first genre is no longer lost
+     - A title seen in the rankings no longer loses its CSFD rating in the Stream Cinema lists
+     - A failed ranking page no longer replaces a good one
+     - An outage of CSFD no longer hides ratings and plots for hours or weeks: it is not saved as a result and is tried again soon
+     - The cache with film details no longer grows without limit, which slowed down the home rows
+     - The original title is no longer mistaken for a Czech alternative one when searching in Stream Cinema
+     - Slovak and Czech texts have diacritics
+    v1.0.0 (2026-04-25)
      - Initial release combining plugin.video.kolop and plugin.video.csfd-rebricek into a single addon
      - Provides both CSFD-sorted Stream Cinema sources and full CSFD ranking browsing
      - Powers skin.lolop.cs so only one addon is required instead of two
@@ -165,7 +218,7 @@
             </assets>
         </extension>
     </addon>
-    <addon id="plugin.video.lolop.cs.lite" name="Lolop CS Lite" version="1.0.0" provider-name="lolop24">
+    <addon id="plugin.video.lolop.cs.lite" name="Lolop CS Lite" version="1.1.0" provider-name="lolop24">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
             <import addon="xbmc.addon" version="21.0.0" />
@@ -178,12 +231,22 @@
         <extension point="xbmc.service" library="service.py" />
         <extension point="xbmc.addon.metadata">
             <summary lang="en_gb">Lite combined Stream Cinema and CSFD rankings in one addon</summary>
-            <summary lang="sk">Odlahceny Stream Cinema a CSFD rebricek v jednom addone</summary>
-            <summary lang="cs">Odlehceny Stream Cinema a CSFD zebricek v jednom addonu</summary>
+            <summary lang="sk">Odľahčený doplnok: Stream Cinema a ČSFD rebríčky v jednom</summary>
+            <summary lang="cs">Odlehčený doplněk: Stream Cinema a ČSFD žebříčky v jednom</summary>
             <description lang="en_gb">Lite all-in-one Lolop CS addon: trimmed Stream Cinema sources sorted by CSFD plus full CSFD rankings (movies, series, seasons) with year filter. Powers skin.lolop.cs.lite without needing two separate addons.</description>
-            <description lang="sk">Odlahceny all-in-one Lolop CS addon: zostriatne Stream Cinema zdroje zoradene podla CSFD plus plne CSFD rebricky (filmy, serialy, serie) s filtrom od roku. Pohana skin.lolop.cs.lite bez potreby dvoch samostatnych addonov.</description>
-            <description lang="cs">Odlehceny all-in-one Lolop CS addon: zkracene Stream Cinema zdroje serazene podle CSFD plus plne CSFD zebricky (filmy, serialy, serie) s filtrem od roku. Pohani skin.lolop.cs.lite bez potreby dvou samostatnych addonu.</description>
-            <news>v1.0.0 (2026-04-25)
+            <description lang="sk">Odľahčený Lolop CS spája skrátené zdroje zo Stream Cinema zoradené podľa ČSFD a úplné ČSFD rebríčky (filmy, seriály, série) s filtrom od roku. Skinu skin.lolop.cs.lite tak stačí jeden doplnok namiesto dvoch.</description>
+            <description lang="cs">Odlehčený Lolop CS spojuje zkrácené zdroje ze Stream Cinema seřazené podle ČSFD a úplné ČSFD žebříčky (filmy, seriály, série) s filtrem od roku. Skinu skin.lolop.cs.lite tak stačí jeden doplněk místo dvou.</description>
+            <news>v1.1.0 (2026-12-25)
+     - Titles without markup and repeated year, separate country, languages, years and length; menu entries of Stream Cinema are not listed as titles
+     - Titles without a poster on CSFD use the Stream Cinema poster
+     - Country and genres are separate again ("USADrama") and the first genre is no longer lost
+     - A title seen in the rankings no longer loses its CSFD rating in the Stream Cinema lists
+     - A failed ranking page no longer replaces a good one
+     - An outage of CSFD no longer hides ratings and plots for hours or weeks: it is not saved as a result and is tried again soon
+     - The cache with film details no longer grows without limit, which slowed down the home rows
+     - The original title is no longer mistaken for a Czech alternative one when searching in Stream Cinema
+     - Slovak and Czech texts have diacritics
+    v1.0.0 (2026-04-25)
      - Initial release combining plugin.video.kolop.lite and plugin.video.csfd-rebricek.lite into a single addon
      - Provides both CSFD-sorted Stream Cinema sources and full CSFD ranking browsing
      - Powers skin.lolop.cs.lite so only one addon is required instead of two
@@ -197,7 +260,7 @@
             </assets>
         </extension>
     </addon>
-    <addon id="repository.42polol" name="42po.lol Repository" version="1.0.6" provider-name="lolop24">
+    <addon id="repository.42polol" name="42po.lol Repository" version="1.0.7" provider-name="lolop24">
         <requires>
             <import addon="xbmc.addon" version="12.0.0" />
         </requires>
@@ -212,16 +275,22 @@
             <summary lang="sk">CS Kodi repozitár</summary>
             <summary lang="cs">CS Kodi repozitář</summary>
             <summary lang="en">CS Kodi repository</summary>
-            <description lang="sk">CS kodi repo - ČSFD Rebríček a Titulky DualSub</description>
-            <description lang="en">CS kodi repo - ČSFD Rankings and Titulky DualSub</description>
-            <news>v1.0.6
+            <description lang="sk">Kolop a ČSFD Rebríček pre Stream Cinema, skiny Kolop a Lolop CS a doplnky na dvojjazyčné titulky.</description>
+            <description lang="cs">Kolop a ČSFD Rebríček pro Stream Cinema, skiny Kolop a Lolop CS a doplňky na dvojjazyčné titulky.</description>
+            <description lang="en">Kolop and CSFD rankings for Stream Cinema, the Kolop and Lolop CS skins and add-ons for bilingual subtitles.</description>
+            <news>v1.0.7 (2026-12-25)
+     - Added an icon and a description of what the repository contains
+    v1.0.6
     - Use GitHub raw URLs for Kodi repository index and add-on ZIP downloads
     - Avoid custom-domain proxy blocks when Kodi refreshes the repository</news>
             <platform>all</platform>
             <license>GPL-2.0-only</license>
+            <assets>
+                <icon>resources/icon.png</icon>
+            </assets>
         </extension>
     </addon>
-    <addon id="service.lolop-logsender" name="Lolop Log Sender" version="0.1.3" provider-name="Codex">
+    <addon id="service.lolop-logsender" name="Lolop Log Sender" version="0.1.4" provider-name="Codex">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
         </requires>
@@ -232,7 +301,9 @@
         <extension point="xbmc.addon.metadata">
             <summary lang="en_gb">Send Kodi logs to the TitDeepL helper</summary>
             <description lang="en_gb">Small diagnostic addon for Android and Xbox Kodi. It sends kodi.log and kodi.old.log to the configured TitDeepL helper so update failures can be inspected remotely.</description>
-            <news>v0.1.3
+            <news>v0.1.4 (2026-12-25)
+     - New icon
+    v0.1.3
     - Explain helper 401 authorization errors and mention token/LAN setup</news>
             <platform>all</platform>
             <license>MIT</license>
@@ -242,7 +313,7 @@
             </assets>
         </extension>
     </addon>
-    <addon id="service.subtitles.titdeepl-localsub" name="TitDeepL LocalSub" version="0.1.22" provider-name="Codex">
+    <addon id="service.subtitles.titdeepl-localsub" name="TitDeepL LocalSub" version="0.1.23" provider-name="Codex">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
         </requires>
@@ -259,7 +330,19 @@
         <extension point="xbmc.addon.metadata">
             <summary lang="en_gb">Translate CZ/SK subtitles and queue remote OpenSubtitles upload</summary>
             <description lang="en_gb">Finds nearby subtitle files, reuses cached Ukrainian translations from a remote helper when available, otherwise translates them with the DeepL API, produces bilingual ASS subtitles, and can queue the Ukrainian upload on a remote helper such as LibreELEC on Raspberry Pi.</description>
-            <news>v0.1.22
+            <news>v0.1.23 (2026-12-25)
+     - Files in windows-1250 are no longer mistaken for UTF-16, which gave an empty or unreadable result
+     - Cancel really stops the translation, a busy DeepL server is asked again instead of losing the whole translation
+     - WebVTT times without hours are read correctly, &lt;i&gt; and &lt;font&gt; are no longer shown as text
+     - The language is recognised by whole words, so names like "Princess" or "Slow Horses" do not decide it
+     - A half-written file is never offered as a finished translation, a file without subtitles gives a clear message
+     - File names with "%20" and subtitles on network drives work
+     - An unexpected error no longer leaves the subtitle dialog waiting
+     - New icon
+     - Cancel also stops the extraction of embedded subtitles and an unfinished extraction is not used again
+     - An episode is no longer mistaken for a film with the same title
+     - The service ends its connections when Kodi exits, starts the media relay also when the network comes up later and ignores late answers for an older job
+    v0.1.22
     - Reuse helper URL/token from Lolop Log Sender when TitDeepL settings are empty
     - Show the helper token setting in the basic settings level for Xbox/Kodi
     - Explain 401 authorization errors more clearly</news>
@@ -271,7 +354,7 @@
             </assets>
         </extension>
     </addon>
-    <addon id="service.subtitles.titulky-deepl" name="Titulky DeepL" version="0.5.1" provider-name="Codex">
+    <addon id="service.subtitles.titulky-deepl" name="Titulky DeepL" version="0.5.2" provider-name="Codex">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
         </requires>
@@ -287,6 +370,17 @@
         <extension point="xbmc.addon.metadata">
             <summary lang="en_gb">Create Czech/Slovak plus Ukrainian bilingual subtitles with DeepL</summary>
             <description lang="en_gb">Finds nearby or currently loaded subtitle files, sends their subtitle text to the DeepL API, writes a bilingual subtitle file that keeps the original lines and adds Ukrainian translations underneath, then returns it through Kodi's subtitle search flow.</description>
+            <news>v0.5.2 (2026-12-25)
+     - Files in windows-1250 are no longer mistaken for UTF-16, which gave an empty or unreadable result
+     - Cancel really stops the translation, a busy DeepL server is asked again instead of losing the whole translation
+     - WebVTT times without hours are read correctly, &lt;i&gt; and &lt;font&gt; are no longer shown as text
+     - The language is recognised by whole words, so names like "Princess" or "Slow Horses" do not decide it
+     - A half-written file is never offered as a finished translation, a file without subtitles gives a clear message
+     - File names with "%20" and subtitles on network drives work
+     - An unexpected error no longer leaves the subtitle dialog waiting
+     - New icon
+     - The setting for the preferred source language works
+        </news>
             <platform>all</platform>
             <license>MIT</license>
             <assets>
@@ -295,7 +389,7 @@
             </assets>
         </extension>
     </addon>
-    <addon id="service.subtitles.titulky-deepl-sub" name="Titulky DeepL Sub" version="0.3.0" provider-name="Codex">
+    <addon id="service.subtitles.titulky-deepl-sub" name="Titulky DeepL Sub" version="0.3.1" provider-name="Codex">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
         </requires>
@@ -309,6 +403,20 @@
         <extension point="xbmc.addon.metadata">
             <summary lang="en_gb">Translate CZ/SK subtitles to Ukrainian with DeepL and upload to OpenSubtitles</summary>
             <description lang="en_gb">Finds nearby subtitle files, translates them to Ukrainian using DeepL API, produces bilingual ASS subtitles (original top + Ukrainian bottom), and optionally uploads the Ukrainian translation to OpenSubtitles.org via browser automation.</description>
+            <news>v0.3.1 (2026-12-25)
+     - Files in windows-1250 are no longer mistaken for UTF-16, which gave an empty or unreadable result
+     - Cancel really stops the translation, a busy DeepL server is asked again instead of losing the whole translation
+     - WebVTT times without hours are read correctly, &lt;i&gt; and &lt;font&gt; are no longer shown as text
+     - The language is recognised by whole words, so names like "Princess" or "Slow Horses" do not decide it
+     - A half-written file is never offered as a finished translation, a file without subtitles gives a clear message
+     - File names with "%20" and subtitles on network drives work
+     - An unexpected error no longer leaves the subtitle dialog waiting
+     - New icon
+     - The setting for the preferred source language works
+     - Existing Ukrainian subtitles are searched by the real IMDb id, episodes by show, season and episode
+     - A failed upload is reported as failed and the finished translation is still shown
+     - Without an IMDb id the upload form is not sent automatically
+        </news>
             <platform>all</platform>
             <license>MIT</license>
             <assets>
@@ -317,7 +425,7 @@
             </assets>
         </extension>
     </addon>
-    <addon id="service.subtitles.titulky-dualsub" name="Titulky DualSub (OpenSubtitles + Titulky.com)" version="1.5.1" provider-name="community">
+    <addon id="service.subtitles.titulky-dualsub" name="Titulky DualSub (OpenSubtitles + Titulky.com)" version="1.5.2" provider-name="community">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
             <import addon="script.module.requests" version="2.9.1" />
@@ -393,12 +501,29 @@
                 druhý vybraný ide DOLE (žlté). TVsubtitles.net sa prehľadáva automaticky pre seriály
                 (ukrajinčina, angličtina a ďalšie — nie čeština/slovenčina).
             </description>
+            <news>v1.5.2 (2026-12-25)
+     - Czech and Slovak files in windows-1250 and iso-8859-2 are read correctly, damaged bytes no longer stop the merge
+     - Overlapping lines are no longer lost when two subtitles are merged
+     - A readme or an error page is no longer taken for a subtitle
+     - One failed download no longer discards the other subtitle
+     - OpenSubtitles: an expired sign-in is renewed, a changed account is used at once, a result without details no longer breaks the search
+     - The Titulky.com captcha picture is shown
+     - An unexpected error no longer leaves the subtitle dialog waiting
+     - The switch "Swap Top/Bottom globally" works
+     - A source that does not answer delays the list by 30 seconds at most
+     - TVsubtitles.net offers only the chosen languages
+     - Added an icon
+            </news>
             <platform>all</platform>
             <license>GPL-2.0-only</license>
-            <source>https://github.com/</source>
+            <source>https://github.com/lolop24/kodi-repo</source>
+            <assets>
+                <icon>resources/icon.png</icon>
+                <fanart>resources/fanart.jpg</fanart>
+            </assets>
         </extension>
     </addon>
-    <addon id="service.subtitles.titulky-dualsub-phoneticua" name="Titulky Phonetic UA" version="1.6.6" provider-name="community">
+    <addon id="service.subtitles.titulky-dualsub-phoneticua" name="Titulky Phonetic UA" version="1.6.7" provider-name="community">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
             <import addon="script.module.requests" version="2.9.1" />
@@ -423,8 +548,18 @@
             <disclaimer lang="en_GB">Requires configured provider accounts for the subtitle source you use.</disclaimer>
             <platform>all</platform>
             <license>GPL-2.0-only</license>
-            <source>https://github.com/</source>
-            <news>v1.6.6 (2026-04-03)
+            <source>https://github.com/lolop24/kodi-repo</source>
+            <news>v1.6.7 (2026-12-25)
+     - Czech and Slovak files in windows-1250 and iso-8859-2 are read correctly, damaged bytes no longer stop the merge
+     - Overlapping lines are no longer lost when two subtitles are merged
+     - A readme or an error page is no longer taken for a subtitle
+     - One failed download no longer discards the other subtitle
+     - OpenSubtitles: an expired sign-in is renewed, a changed account is used at once, a result without details no longer breaks the search
+     - The Titulky.com captcha picture is shown
+     - An unexpected error no longer leaves the subtitle dialog waiting
+     - The choices Czech, Slovak and Precise in the settings work
+     - Names with letters of the other language and lines starting with NOTE are transcribed too
+    v1.6.6 (2026-04-03)
      - Added a separate Slovak style switch: Simple (recommended) or Precise
      - Simple Slovak mode now favors faster reading in Cyrillic over narrower phonetic detail
     v1.6.5 (2026-04-03)
@@ -451,22 +586,29 @@
             </assets>
         </extension>
     </addon>
-    <addon id="skin.kolop" version="1.1.7" name="Kolop Skin" provider-name="lolop24">
+    <addon id="skin.kolop" version="1.2.1" name="Kolop Skin" provider-name="lolop24">
         <requires>
             <import addon="xbmc.gui" version="5.17.0" />
-            <import addon="plugin.video.kolop" version="1.2.2" />
+            <import addon="plugin.video.kolop" version="1.2.4" />
         </requires>
         <extension point="xbmc.gui.skin" debugging="false">
             <res width="1920" height="1080" aspect="16:9" default="true" folder="xml" />
         </extension>
         <extension point="xbmc.addon.metadata">
             <summary lang="en_GB">Dedicated Kolop skin with fast home widgets</summary>
-            <summary lang="sk">Samostatny Kolop skin s rychlymi home widgetmi</summary>
-            <summary lang="cs_CZ">Samostatny Kolop skin s rychlymi home widgety</summary>
+            <summary lang="sk">Samostatný Kolop skin s rýchlymi widgetmi na domovskej obrazovke</summary>
+            <summary lang="cs_CZ">Samostatný Kolop skin s rychlými widgety na domovské obrazovce</summary>
             <description lang="en_GB">A dedicated Kodi skin for Kolop focused on fast startup, lazy home widgets, and CSFD-sorted movies and series.</description>
-            <description lang="sk">Samostatny Kodi skin pre Kolop zamerany na rychly start, lazy home widgety a filmy so serialmi zoradenymi podla CSFD.</description>
-            <description lang="cs_CZ">Samostatny Kodi skin pro Kolop zamereny na rychly start, lazy home widgety a filmy se serialy serazenymi podle CSFD.</description>
-            <news>v1.1.5 (2026-04-08)
+            <description lang="sk">Samostatný Kodi skin pre Kolop zameraný na rýchly štart a na filmy a seriály zoradené podľa ČSFD.</description>
+            <description lang="cs_CZ">Samostatný Kodi skin pro Kolop zaměřený na rychlý start a na filmy a seriály seřazené podle ČSFD.</description>
+            <news>v1.2.1 (2026-12-25)
+     - The info panel shows the country also for CSFD rankings (plugin.video.csfd-rebricek 12.10.3)
+    v1.2.0 (2026-12-24)
+     - One info panel for all home rows with a clean title, coloured rating, length, genre, country, languages and the full plot; the menu no longer shows through it
+     - The picture of the focused title is shown in the background of the home screen (Skin settings - Artwork switches it off)
+     - Ratings use the CSFD colours and sit in the corner of the poster
+     - Slovak and Czech texts have diacritics and skin settings without any effect are gone
+    v1.1.5 (2026-04-08)
      - Reworked Skin Settings so the visible Kolop and Stream Cinema options now map to the active home sections instead of the legacy Estuary home toggles
      - Unified the autoscroll setting key across the skin so the Auto Scroll toggle affects the related list, poster, fanart and PVR views consistently
     v1.1.4 (2026-04-07)
@@ -509,23 +651,27 @@
             </assets>
         </extension>
     </addon>
-    <addon id="skin.kolop.lite" version="1.0.4" name="Kolop Skin Lite" provider-name="lolop24">
+    <addon id="skin.kolop.lite" version="1.1.0" name="Kolop Skin Lite" provider-name="lolop24">
         <requires>
             <import addon="xbmc.gui" version="5.17.0" />
-            <import addon="plugin.video.kolop.lite" version="1.0.0" />
-            <import addon="plugin.video.csfd-rebricek.lite" version="1.0.0" />
+            <import addon="plugin.video.kolop.lite" version="1.1.0" />
+            <import addon="plugin.video.csfd-rebricek.lite" version="1.0.1" />
         </requires>
         <extension point="xbmc.gui.skin" debugging="false">
             <res width="1920" height="1080" aspect="16:9" default="true" folder="xml" />
         </extension>
         <extension point="xbmc.addon.metadata">
             <summary lang="en_GB">Lightweight Kolop skin with smaller home rows</summary>
-            <summary lang="sk">Odlahceny Kolop skin s mensimi home riadkami</summary>
-            <summary lang="cs_CZ">Odlehceny Kolop skin s mensimi home radky</summary>
+            <summary lang="sk">Odľahčený Kolop skin s menšími riadkami na domovskej obrazovke</summary>
+            <summary lang="cs_CZ">Odlehčený Kolop skin s menšími řádky na domovské obrazovce</summary>
             <description lang="en_GB">A lite Kodi skin for Kolop focused on faster startup, smaller home rows, and CSFD-sorted movies and series through the lite addons.</description>
-            <description lang="sk">Odlahceny Kodi skin pre Kolop zamerany na rychlejsi start, mensie home riadky a filmy so serialmi zoradenymi podla CSFD cez lite addony.</description>
-            <description lang="cs_CZ">Odlehceny Kodi skin pro Kolop zamereny na rychlejsi start, mensi home radky a filmy se serialy serazenymi podle CSFD pres lite addony.</description>
-            <news>v1.0.2 (2026-04-08)
+            <description lang="sk">Odľahčený Kodi skin pre Kolop zameraný na rýchlejší štart, menšie riadky na domovskej obrazovke a filmy a seriály zoradené podľa ČSFD cez doplnky Lite.</description>
+            <description lang="cs_CZ">Odlehčený Kodi skin pro Kolop zaměřený na rychlejší start, menší řádky na domovské obrazovce a filmy a seriály seřazené podle ČSFD přes doplňky Lite.</description>
+            <news>v1.1.0 (2026-12-25)
+     - One info panel for all home rows with a clean title, coloured rating, length, genre, country, languages and the full plot; the menu no longer shows through it
+     - Ratings use the CSFD colours and sit in the corner of the poster
+     - Slovak and Czech texts have diacritics and skin settings without any effect are gone
+    v1.0.2 (2026-04-08)
      - Reworked Skin Settings so the visible Kolop and Stream Cinema options match the active Lite home sections
      - Unified the autoscroll setting key across the Lite skin so the Auto Scroll toggle affects the related list, poster, fanart and PVR views consistently
     v1.0.1 (2026-04-08)
@@ -548,22 +694,27 @@
             </assets>
         </extension>
     </addon>
-    <addon id="skin.lolop.cs" version="1.0.0" name="Lolop CS Skin" provider-name="lolop24">
+    <addon id="skin.lolop.cs" version="1.1.0" name="Lolop CS Skin" provider-name="lolop24">
         <requires>
             <import addon="xbmc.gui" version="5.17.0" />
-            <import addon="plugin.video.lolop.cs" version="1.0.0" />
+            <import addon="plugin.video.lolop.cs" version="1.1.0" />
         </requires>
         <extension point="xbmc.gui.skin" debugging="false">
             <res width="1920" height="1080" aspect="16:9" default="true" folder="xml" />
         </extension>
         <extension point="xbmc.addon.metadata">
             <summary lang="en_GB">Single-addon Kolop skin with CSFD rankings built in</summary>
-            <summary lang="sk">Skin Kolop ktoremu staci jeden addon a obsahuje CSFD rebricky</summary>
-            <summary lang="cs_CZ">Skin Kolop kteremu staci jeden addon a obsahuje CSFD zebricky</summary>
+            <summary lang="sk">Skin Kolop, ktorému stačí jeden doplnok a obsahuje ČSFD rebríčky</summary>
+            <summary lang="cs_CZ">Skin Kolop, kterému stačí jeden doplněk a obsahuje ČSFD žebříčky</summary>
             <description lang="en_GB">A Kodi skin for Lolop CS that bundles Stream Cinema sources and CSFD rankings into one required addon (plugin.video.lolop.cs). Faster startup and no need to install separate Kolop and CSFD addons.</description>
-            <description lang="sk">Kodi skin pre Lolop CS ktory spaja Stream Cinema zdroje a CSFD rebricky do jedineho povinneho addonu (plugin.video.lolop.cs). Rychlejsi start a netreba samostatne instalovat Kolop a CSFD addony.</description>
-            <description lang="cs_CZ">Kodi skin pro Lolop CS ktery spojuje Stream Cinema zdroje a CSFD zebricky do jedineho povinneho addonu (plugin.video.lolop.cs). Rychlejsi start a netreba samostatne instalovat Kolop a CSFD addony.</description>
-            <news>v1.0.0 (2026-04-25)
+            <description lang="sk">Kodi skin pre Lolop CS, ktorý spája zdroje zo Stream Cinema a ČSFD rebríčky do jedného povinného doplnku (plugin.video.lolop.cs). Rýchlejšie štartuje a netreba samostatne inštalovať doplnky Kolop a ČSFD.</description>
+            <description lang="cs_CZ">Kodi skin pro Lolop CS, který spojuje zdroje ze Stream Cinema a ČSFD žebříčky do jednoho povinného doplňku (plugin.video.lolop.cs). Rychleji startuje a není třeba samostatně instalovat doplňky Kolop a ČSFD.</description>
+            <news>v1.1.0 (2026-12-25)
+     - One info panel for all home rows with a clean title, coloured rating, length, genre, country, languages and the full plot; the menu no longer shows through it
+     - Ratings use the CSFD colours and sit in the corner of the poster
+     - Slovak and Czech texts have diacritics and skin settings without any effect are gone
+     - The picture of the focused title is shown in the background of the home screen (Skin settings - Artwork switches it off)
+    v1.0.0 (2026-04-25)
      - Initial release based on skin.kolop
      - Switched all widget URLs to the new combined plugin.video.lolop.cs addon
      - Removed dependency on separate plugin.video.kolop and plugin.video.csfd-rebricek
@@ -581,22 +732,26 @@
             </assets>
         </extension>
     </addon>
-    <addon id="skin.lolop.cs.lite" version="1.0.0" name="Lolop CS Skin Lite" provider-name="lolop24">
+    <addon id="skin.lolop.cs.lite" version="1.1.0" name="Lolop CS Skin Lite" provider-name="lolop24">
         <requires>
             <import addon="xbmc.gui" version="5.17.0" />
-            <import addon="plugin.video.lolop.cs.lite" version="1.0.0" />
+            <import addon="plugin.video.lolop.cs.lite" version="1.1.0" />
         </requires>
         <extension point="xbmc.gui.skin" debugging="false">
             <res width="1920" height="1080" aspect="16:9" default="true" folder="xml" />
         </extension>
         <extension point="xbmc.addon.metadata">
             <summary lang="en_GB">Single-addon lite Kolop skin with CSFD rankings built in</summary>
-            <summary lang="sk">Odlahceny skin Kolop ktoremu staci jeden addon</summary>
-            <summary lang="cs_CZ">Odlehceny skin Kolop kteremu staci jeden addon</summary>
+            <summary lang="sk">Odľahčený skin Kolop, ktorému stačí jeden doplnok</summary>
+            <summary lang="cs_CZ">Odlehčený skin Kolop, kterému stačí jeden doplněk</summary>
             <description lang="en_GB">A lite Kodi skin for Lolop CS that bundles trimmed Stream Cinema sources and CSFD rankings into one required addon (plugin.video.lolop.cs.lite). Smaller home rows, faster startup, no need to install separate Kolop and CSFD addons.</description>
-            <description lang="sk">Odlahceny Kodi skin pre Lolop CS ktory spaja zostriatne Stream Cinema zdroje a CSFD rebricky do jedineho povinneho addonu (plugin.video.lolop.cs.lite). Mensie home riadky, rychlejsi start, netreba samostatne instalovat Kolop a CSFD addony.</description>
-            <description lang="cs_CZ">Odlehceny Kodi skin pro Lolop CS ktery spojuje zkracene Stream Cinema zdroje a CSFD zebricky do jedineho povinneho addonu (plugin.video.lolop.cs.lite). Mensi home radky, rychlejsi start, netreba samostatne instalovat Kolop a CSFD addony.</description>
-            <news>v1.0.0 (2026-04-25)
+            <description lang="sk">Odľahčený Kodi skin pre Lolop CS, ktorý spája skrátené zdroje zo Stream Cinema a ČSFD rebríčky do jedného povinného doplnku (plugin.video.lolop.cs.lite). Má menšie riadky na domovskej obrazovke, rýchlejšie štartuje a netreba samostatne inštalovať doplnky Kolop a ČSFD.</description>
+            <description lang="cs_CZ">Odlehčený Kodi skin pro Lolop CS, který spojuje zkrácené zdroje ze Stream Cinema a ČSFD žebříčky do jednoho povinného doplňku (plugin.video.lolop.cs.lite). Má menší řádky na domovské obrazovce, rychleji startuje a není třeba samostatně instalovat doplňky Kolop a ČSFD.</description>
+            <news>v1.1.0 (2026-12-25)
+     - One info panel for all home rows with a clean title, coloured rating, length, genre, country, languages and the full plot; the menu no longer shows through it
+     - Ratings use the CSFD colours and sit in the corner of the poster
+     - Slovak and Czech texts have diacritics and skin settings without any effect are gone
+    v1.0.0 (2026-04-25)
      - Initial release based on skin.kolop.lite
      - Switched all widget URLs to the new combined plugin.video.lolop.cs.lite addon
      - Removed dependency on separate plugin.video.kolop.lite and plugin.video.csfd-rebricek.lite

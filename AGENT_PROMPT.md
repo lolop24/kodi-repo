@@ -3,64 +3,20 @@
 ## Čo je tento repozitár
 
 Kodi addon repozitár dostupný na `https://42po.lol`. GitHub: `https://github.com/lolop24/kodi-repo`.
-Lokálna cesta na Windows: `C:\Claude\kodi-repo\`
+Zverejnená je vetva `master` (Kodi číta `raw.githubusercontent.com`, stránka je `https://42po.lol`).
 
-Obsahuje addony:
-- `plugin.video.csfd-rebricek` — ČSFD rebríčky so Stream Cinema
-- `service.subtitles.titulky-dualsub` — duálne titulky
-- `repository.42polol` — samotný repo addon
+Zoznam addonov a verzií je v `addons.xml`, popisy v `index.html`.
 
 ---
 
 ## Ako pridať / aktualizovať addon
 
-### Krok 1 — Priprav zip
+Presný postup je v `PRIDANIE_ADDONU.md`. V skratke:
 
-Zip **musí** mať štruktúru:
-```
-plugin.video.nazov/
-├── addon.xml        ← POVINNÉ
-├── default.py
-└── resources/
-```
-
-Názov zipu: `plugin.video.nazov-X.Y.Z.zip`
-
-### Krok 2 — Skopíruj zip pomocou Write nástroja
-
-```
-C:\Claude\kodi-repo\<addon-id>\<addon-id>-<verzia>.zip
-```
-
-Príklady:
-```
-C:\Claude\kodi-repo\plugin.video.csfd-rebricek\plugin.video.csfd-rebricek-12.4.0.zip
-C:\Claude\kodi-repo\service.subtitles.titulky-dualsub\service.subtitles.titulky-dualsub-1.3.0.zip
-```
-
-**DÔLEŽITÉ:** Použi `Write` nástroj (nie Bash cp/copy). Hook sa spustí automaticky iba pri `Write` nástroji.
-
-### Krok 3 — Automatika
-
-Po zapísaní zip súboru sa automaticky spustí hook ktorý:
-1. Extrahuje `addon.xml` zo zipu → uloží do `C:\Claude\kodi-repo\<addon-id>\addon.xml`
-2. Regeneruje `addons.xml` a `addons.xml.md5`
-3. Commitne a pushne na GitHub
-4. Zobrazí notifikáciu: `Kodi repo: <nazov>.zip pushnuty na GitHub`
-
-Netreba robiť nič ďalšie.
-
----
-
-## Manuálna regenerácia (ak hook zlyhal)
-
-```bash
-cd C:\Claude\kodi-repo
-py update_repo.py
-git add -A
-git commit -m "Update repo"
-git push
-```
+1. Uprav zdrojové súbory v `<addon-id>/` (pri `service.subtitles.titdeepl-localsub` a `service.lolop-logsender` v `<addon-id>/<addon-id>/`).
+2. Zvýš `version` v `addon.xml` a doplň `<news>`.
+3. Spusti `python3 update_repo.py`: vytvorí zip, skontroluje ho a regeneruje `addons.xml`, `addons.xml.md5` a verzie v `index.html`.
+4. Commitni a po súhlase pushni na `master`. Push je zverejnenie pre všetkých používateľov.
 
 ---
 
@@ -99,61 +55,14 @@ Typy addonov:
 
 ## Overenie po nahraní
 
-```
-https://42po.lol/addons.xml
-```
-
-Alebo spusti:
-```bash
-py C:\Claude\check_repo.py
-```
-
----
-
-## Štruktúra repozitára (aktuálna)
-
-```
-C:\Claude\kodi-repo\
-├── addons.xml                    ← AUTO-GENEROVANÝ, nemeniť ručne
-├── addons.xml.md5                ← AUTO-GENEROVANÝ, nemeniť ručne
-├── index.html                    ← výpis pre Kodi browser
-├── repository.42polol-1.0.0.zip  ← inštalačný zip (pre používateľov)
-├── update_repo.py                ← skript na manuálnu regeneráciu
-├── CNAME                         ← 42po.lol
-├── plugin.video.csfd-rebricek/
-│   ├── addon.xml                 ← extrahovaný z zipu
-│   └── plugin.video.csfd-rebricek-12.3.0.zip
-├── service.subtitles.titulky-dualsub/
-│   ├── addon.xml
-│   └── service.subtitles.titulky-dualsub-1.2.0.zip
-└── repository.42polol/
-    ├── addon.xml
-    └── repository.42polol-1.0.0.zip
-```
+`https://raw.githubusercontent.com/lolop24/kodi-repo/master/addons.xml` musí obsahovať nové verzie
+(GitHub ho drží v medzipamäti asi 5 minút) a každý `<addon-id>/<addon-id>-<verzia>.zip` sa musí dať stiahnuť.
 
 ---
 
 ## Dôležité pravidlá
 
-1. **NIKDY** neupravuj `addons.xml` ručne — generuje sa automaticky z `addon.xml` súborov
-2. **VŽDY** použi `Write` nástroj na zápis zip (nie Bash) aby sa spustil hook
-3. **Verzia** v názve zipu musí zodpovedať verzii v `addon.xml` vnútri zipu
-4. Staré verzie zipov môžu ostať v priečinku — Kodi berie najnovšiu podľa `addons.xml`
-5. Pri zmene `repository.42polol/addon.xml` treba pushnúť aj nový `repository.42polol-1.0.0.zip` (aktualizuj verziu!)
-
----
-
-## Ako zistiť aktuálny stav
-
-```bash
-# Zisti čo je live na serveri
-py C:\Claude\check_repo.py
-
-# Zisti verzie v addons.xml
-py -c "
-from xml.etree import ElementTree as ET
-tree = ET.parse('C:/Claude/kodi-repo/addons.xml')
-for a in tree.getroot():
-    print(a.get('id'), a.get('version'))
-"
-```
+1. **NIKDY** neupravuj `addons.xml` ručne, generuje sa zo súborov `addon.xml`.
+2. **NIKDY** nemeň zip verzie, ktorá už bola zverejnená. Každá zmena znamená vyššiu verziu.
+3. Staré zipy môžu ostať v priečinku, Kodi berie verziu z `addons.xml`.
+4. Do repozitára nepatria API kľúče, tokeny ani heslá, ani ako predvolené hodnoty v `settings.xml`.

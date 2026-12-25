@@ -46,8 +46,9 @@ _CSFD_TYPE = {
 MAX_WORKERS = 4
 ITEMS_PER_PAGE = 15
 RANKING_CACHE_TTL = 12 * 60 * 60
+DETAIL_CACHE_KEEP = 14 * 24 * 60 * 60  # older entries are deleted
 DETAIL_CACHE_TTL = 20 * 60 * 60  # 20 hours
-RANKING_CACHE_VER = 8
+RANKING_CACHE_VER = 9
 
 
 def log(msg, level=xbmc.LOGINFO):
@@ -134,6 +135,22 @@ def _md5(s):
     return hashlib.md5(s.encode('utf-8')).hexdigest()
 
 
+def _update_cache(filename, entries, max_age=None):
+    """Add entries to a cache file without losing what another widget saved meanwhile."""
+    cache = _load_json(filename)
+    if max_age:
+        oldest = time.time() - max_age
+        cache = {k: v for k, v in cache.items() if v.get('ts', 0) > oldest}
+    cache.update(entries)
+    _save_json(filename, cache)
+
+
+def _tidy_text(text):
+    """CSFD leaves spaces around linked names: "Petera ( Jordan Firstman ) ."."""
+    text = re.sub(r'\(\s+', '(', text or '')
+    return re.sub(r'\s+([).,;:!?])', r'\1', text)
+
+
 # ═══════════════════════════════════════════════════════════════
 # RANKING PAGE
 # ═══════════════════════════════════════════════════════════════
@@ -165,8 +182,11 @@ def fetch_ranking(media_type, year_from):
         return []
 
     items = _parse_ranking(resp.text, mt)
-    cache[cache_key] = {'items': items, 'ts': now, 'v': RANKING_CACHE_VER}
-    _save_json('ranking_cache.json', cache)
+    if not items:
+        # Not a ranking page (an error or a check page): keep what we have
+        log('No items on the ranking page: %s' % cache_key, xbmc.LOGWARNING)
+        return entry.get('items', []) if entry else []
+    _update_cache('ranking_cache.json', {cache_key: {'items': items, 'ts': now, 'v': RANKING_CACHE_VER}})
     log('Ranking fetched: %s (%d items)' % (cache_key, len(items)))
     return items
 
@@ -185,9 +205,11 @@ def _bg_refresh_ranking(media_type, year_from, cache_key):
         resp = requests.get(url, headers=HEADERS, timeout=15)
         resp.raise_for_status()
         items = _parse_ranking(resp.text, mt)
-        cache = _load_json('ranking_cache.json')
-        cache[cache_key] = {'items': items, 'ts': time.time(), 'v': RANKING_CACHE_VER}
-        _save_json('ranking_cache.json', cache)
+        if not items:
+            log('BG refresh: no items on the page for %s' % cache_key, xbmc.LOGWARNING)
+            return
+        _update_cache('ranking_cache.json',
+                      {cache_key: {'items': items, 'ts': time.time(), 'v': RANKING_CACHE_VER}})
         log('BG refresh done: %s (%d items)' % (cache_key, len(items)))
     except Exception as e:
         log('BG refresh failed: %s – %s' % (cache_key, e), xbmc.LOGWARNING)
@@ -271,13 +293,13 @@ def _parse_article(art, media_type):
 
     genres_el = art.select_one('p.film-origins-genres')
     if genres_el:
-        text = genres_el.get_text(strip=True)
-        item['origins_genres'] = text
-        parts = text.split(',', 1)
-        if len(parts) >= 1:
-            item['country'] = parts[0].strip()
-        if len(parts) >= 2:
-            item['genres'] = parts[1].strip()
+        # <span class="info-country">USA / Kanada</span><span class="bullet"></span>Drama, Komedie
+        country_el = genres_el.select_one('.info-country')
+        if country_el:
+            item['country'] = country_el.extract().get_text(' ', strip=True)
+        item['genres'] = _tidy_text(genres_el.get_text(' ', strip=True))
+        item['origins_genres'] = ', '.join(
+            text for text in (item.get('country'), item['genres']) if text)
 
     img_el = art.select_one('figure.article-img img')
     if img_el:
@@ -314,6 +336,8 @@ def _parse_detail(html):
     _EN_COUNTRIES = {'usa', 'velká británie', 'kanada', 'austrálie', 'irsko', 'nový zéland'}
     names_ul = soup.select_one('ul.film-names')
     if names_ul:
+        original_titles = []
+        foreign = 0
         for li in names_ul.select('li'):
             # Detect country via img.flag[title] (new format ~2026-03)
             flag_img = li.select_one('img.flag[title]')
@@ -332,20 +356,26 @@ def _parse_detail(html):
             if not title_text:
                 continue
 
-            # First li = original title
-            if not result['original_title']:
-                result['original_title'] = title_text
+            # The first name is often a Czech or Slovak alternative one
+            if country not in ('česko', 'slovensko'):
+                original_titles.insert(foreign, title_text)
+                foreign += 1
+            else:
+                original_titles.append(title_text)
 
             # English title: new format (flag country) or old format (span.info)
-            if country in _EN_COUNTRIES or 'anglick' in lang_hint:
+            if not result['english_title'] and (country in _EN_COUNTRIES or 'anglick' in lang_hint):
                 result['english_title'] = title_text
+
+        if original_titles:
+            result['original_title'] = original_titles[0]
 
     for sel in ['div.plots-item', 'div.plot-full p', 'div.plot-preview p']:
         el = soup.select_one(sel)
         if el:
             text = el.get_text(separator=' ', strip=True)
             if text and len(text) > 20:
-                result['plot'] = text
+                result['plot'] = _tidy_text(text)
                 break
 
     if not result['plot']:
@@ -367,7 +397,7 @@ def _parse_detail(html):
                 if m:
                     review['stars'] = int(m.group(1))
         c = art.select_one('span.comment[data-film-review-content]')
-        review['text'] = c.get_text(separator=' ', strip=True) if c else ''
+        review['text'] = _tidy_text(c.get_text(separator=' ', strip=True)) if c else ''
         if review['text']:
             result['reviews'].append(review)
 
@@ -375,14 +405,20 @@ def _parse_detail(html):
 
 
 def _fetch_one_detail(csfd_url):
-    """Fetch detail page for one item. Each call uses its own connection."""
+    """Fetch detail page for one item. Returns None when it did not work.
+
+    Each call uses its own connection.
+    """
     try:
         resp = requests.get(csfd_url, headers=HEADERS, timeout=10)
         resp.raise_for_status()
+        if 'film-header' not in resp.text:
+            log('Not a film page: %s' % csfd_url, xbmc.LOGWARNING)
+            return None
         return _parse_detail(resp.text)
     except requests.RequestException as e:
         log('Detail failed: %s' % e, xbmc.LOGWARNING)
-        return {'plot': '', 'reviews': [], 'original_title': '', 'english_title': ''}
+        return None
 
 
 def _L(string_id):
@@ -447,7 +483,7 @@ def fetch_details_for_page(items, silent=False):
         progress.create(_L(30001), _L(30012) % (0, len(to_fetch)))
 
     done = 0
-    updated = False
+    new_entries = {}
 
     def _work(item):
         return item, _fetch_one_detail(item['csfd_url'])
@@ -462,18 +498,22 @@ def fetch_details_for_page(items, silent=False):
                     break
                 try:
                     item, det = f.result()
+                    failed = det is None
+                    if failed:
+                        # Show older data if we have them and try again next time
+                        det = cache.get(_md5(item['csfd_url']), {})
                     item['plot'] = det.get('plot', '')
                     item['reviews'] = det.get('reviews', [])
                     item['original_title'] = det.get('original_title', '')
                     item['english_title'] = det.get('english_title', '')
-                    cache[_md5(item['csfd_url'])] = {
-                        'plot': item['plot'],
-                        'reviews': item['reviews'],
-                        'original_title': item['original_title'],
-                        'english_title': item['english_title'],
-                        'ts': now,
-                    }
-                    updated = True
+                    if not failed:
+                        new_entries[_md5(item['csfd_url'])] = {
+                            'plot': item['plot'],
+                            'reviews': item['reviews'],
+                            'original_title': item['original_title'],
+                            'english_title': item['english_title'],
+                            'ts': now,
+                        }
                 except Exception as e:
                     log('Detail worker err: %s' % e, xbmc.LOGWARNING)
                 done += 1
@@ -484,8 +524,8 @@ def fetch_details_for_page(items, silent=False):
         if progress:
             progress.close()
 
-    if updated:
-        _save_json('detail_cache.json', cache)
+    if new_entries:
+        _update_cache('detail_cache.json', new_entries, DETAIL_CACHE_KEEP)
 
     return items
 
@@ -502,16 +542,11 @@ def fetch_single_reviews(csfd_url):
             return entry['reviews']
 
     det = _fetch_one_detail(csfd_url)
-    if not entry:
-        entry = {}
-    entry.update({
-        'reviews': det.get('reviews', []),
-        'plot': det.get('plot', entry.get('plot', '')),
-        'ts': now,
-    })
-    cache[key] = entry
-    _save_json('detail_cache.json', cache)
-    return det.get('reviews', [])
+    if det is None:
+        return entry.get('reviews', []) if entry else []
+    det['ts'] = now
+    _update_cache('detail_cache.json', {key: det}, DETAIL_CACHE_KEEP)
+    return det['reviews']
 
 
 def fetch_single_title_data(csfd_url):
@@ -530,15 +565,10 @@ def fetch_single_title_data(csfd_url):
             }
 
     det = _fetch_one_detail(csfd_url)
-    entry.update({
-        'original_title': det.get('original_title', ''),
-        'english_title': det.get('english_title', ''),
-        'plot': det.get('plot', entry.get('plot', '')),
-        'reviews': det.get('reviews', entry.get('reviews', [])),
-        'ts': now,
-    })
-    cache[key] = entry
-    _save_json('detail_cache.json', cache)
+    if det is not None:
+        entry = det
+        entry['ts'] = now
+        _update_cache('detail_cache.json', {key: entry}, DETAIL_CACHE_KEEP)
     return {
         'original_title': entry.get('original_title', ''),
         'english_title': entry.get('english_title', ''),

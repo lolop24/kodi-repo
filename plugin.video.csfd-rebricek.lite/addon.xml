@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="plugin.video.csfd-rebricek.lite"
        name="CSFD Rebricek Lite"
-       version="1.0.0"
+       version="1.0.1"
        provider-name="CSFD-SC-Bridge">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
@@ -14,16 +14,29 @@
     </extension>
     <extension point="xbmc.addon.metadata">
         <summary lang="en_gb">Lightweight CSFD rankings for Stream Cinema</summary>
-        <summary lang="sk">Odlahcene CSFD rebricky pre Stream Cinema</summary>
-        <summary lang="cs">Odlehcene CSFD zebricky pro Stream Cinema</summary>
+        <summary lang="sk">Odľahčené ČSFD rebríčky pre Stream Cinema</summary>
+        <summary lang="cs">Odlehčené ČSFD žebříčky pro Stream Cinema</summary>
         <description lang="en_gb">A lighter CSFD rankings addon tuned for faster home widgets and smaller ranking pages while keeping direct Stream Cinema search.</description>
-        <description lang="sk">Odlahceny addon s CSFD rebrickami upraveny pre rychlejsie home widgety a mensie stranky rebrickov pri zachovani priameho vyhladavania v Stream Cinema.</description>
-        <description lang="cs">Odlehceny addon s CSFD zebricky upraveny pro rychlejsi home widgety a mensi stranky zebricku pri zachovani primeho vyhledavani ve Stream Cinema.</description>
-        <news>v1.0.0 (2026-04-08)
+        <description lang="sk">Odľahčený doplnok s ČSFD rebríčkami upravený pre rýchlejšie widgety na domovskej obrazovke a menšie stránky rebríčkov, so zachovaným priamym vyhľadávaním v Stream Cinema.</description>
+        <description lang="cs">Odlehčený doplněk s ČSFD žebříčky upravený pro rychlejší widgety na domovské obrazovce a menší stránky žebříčků, se zachovaným přímým vyhledáváním ve Stream Cinema.</description>
+        <news>v1.0.1 (2026-12-25)
+ - Country and genres are separate again ("USADrama") and the first genre is no longer lost
+ - A failed ranking page no longer replaces a good one
+ - An outage of CSFD no longer hides ratings and plots for hours or weeks: it is not saved as a result and is tried again soon
+ - The cache with film details no longer grows without limit, which slowed down the home rows
+ - The original title is no longer mistaken for a Czech alternative one when searching in Stream Cinema
+ - Slovak and Czech texts have diacritics
+v1.0.0 (2026-04-08)
  - Added a Lite variant with smaller pages and lower worker pressure
  - Tuned ranking cache retention for faster repeated home loads
  - Kept CSFD metadata and direct Stream Cinema opening behavior
         </news>
         <platform>all</platform>
+        <license>GPL-2.0-or-later</license>
+        <source>https://github.com/lolop24/kodi-repo</source>
+        <assets>
+            <icon>resources/icon.png</icon>
+            <fanart>resources/fanart.jpg</fanart>
+        </assets>
     </extension>
 </addon>

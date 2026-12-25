@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="service.subtitles.titulky-dualsub-phoneticua"
        name="Titulky Phonetic UA"
-       version="1.6.6"
+       version="1.6.7"
        provider-name="community">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
@@ -27,8 +27,18 @@
         <disclaimer lang="en_GB">Requires configured provider accounts for the subtitle source you use.</disclaimer>
         <platform>all</platform>
         <license>GPL-2.0-only</license>
-        <source>https://github.com/</source>
-        <news>v1.6.6 (2026-04-03)
+        <source>https://github.com/lolop24/kodi-repo</source>
+        <news>v1.6.7 (2026-12-25)
+ - Czech and Slovak files in windows-1250 and iso-8859-2 are read correctly, damaged bytes no longer stop the merge
+ - Overlapping lines are no longer lost when two subtitles are merged
+ - A readme or an error page is no longer taken for a subtitle
+ - One failed download no longer discards the other subtitle
+ - OpenSubtitles: an expired sign-in is renewed, a changed account is used at once, a result without details no longer breaks the search
+ - The Titulky.com captcha picture is shown
+ - An unexpected error no longer leaves the subtitle dialog waiting
+ - The choices Czech, Slovak and Precise in the settings work
+ - Names with letters of the other language and lines starting with NOTE are transcribed too
+v1.6.6 (2026-04-03)
  - Added a separate Slovak style switch: Simple (recommended) or Precise
  - Simple Slovak mode now favors faster reading in Cyrillic over narrower phonetic detail
 v1.6.5 (2026-04-03)

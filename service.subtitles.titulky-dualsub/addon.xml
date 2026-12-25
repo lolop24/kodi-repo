@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="service.subtitles.titulky-dualsub"
        name="Titulky DualSub (OpenSubtitles + Titulky.com)"
-       version="1.5.1"
+       version="1.5.2"
        provider-name="community">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
@@ -48,8 +48,25 @@
             druhý vybraný ide DOLE (žlté). TVsubtitles.net sa prehľadáva automaticky pre seriály
             (ukrajinčina, angličtina a ďalšie — nie čeština/slovenčina).
         </description>
+        <news>v1.5.2 (2026-12-25)
+ - Czech and Slovak files in windows-1250 and iso-8859-2 are read correctly, damaged bytes no longer stop the merge
+ - Overlapping lines are no longer lost when two subtitles are merged
+ - A readme or an error page is no longer taken for a subtitle
+ - One failed download no longer discards the other subtitle
+ - OpenSubtitles: an expired sign-in is renewed, a changed account is used at once, a result without details no longer breaks the search
+ - The Titulky.com captcha picture is shown
+ - An unexpected error no longer leaves the subtitle dialog waiting
+ - The switch "Swap Top/Bottom globally" works
+ - A source that does not answer delays the list by 30 seconds at most
+ - TVsubtitles.net offers only the chosen languages
+ - Added an icon
+        </news>
         <platform>all</platform>
         <license>GPL-2.0-only</license>
-        <source>https://github.com/</source>
+        <source>https://github.com/lolop24/kodi-repo</source>
+        <assets>
+            <icon>resources/icon.png</icon>
+            <fanart>resources/fanart.jpg</fanart>
+        </assets>
     </extension>
 </addon>

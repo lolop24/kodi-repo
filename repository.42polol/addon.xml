@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="repository.42polol"
        name="42po.lol Repository"
-       version="1.0.6"
+       version="1.0.7"
        provider-name="lolop24">
     <requires>
         <import addon="xbmc.addon" version="12.0.0"/>
@@ -17,12 +17,18 @@
         <summary lang="sk">CS Kodi repozitár</summary>
         <summary lang="cs">CS Kodi repozitář</summary>
         <summary lang="en">CS Kodi repository</summary>
-        <description lang="sk">CS kodi repo - ČSFD Rebríček a Titulky DualSub</description>
-        <description lang="en">CS kodi repo - ČSFD Rankings and Titulky DualSub</description>
-        <news>v1.0.6
+        <description lang="sk">Kolop a ČSFD Rebríček pre Stream Cinema, skiny Kolop a Lolop CS a doplnky na dvojjazyčné titulky.</description>
+        <description lang="cs">Kolop a ČSFD Rebríček pro Stream Cinema, skiny Kolop a Lolop CS a doplňky na dvojjazyčné titulky.</description>
+        <description lang="en">Kolop and CSFD rankings for Stream Cinema, the Kolop and Lolop CS skins and add-ons for bilingual subtitles.</description>
+        <news>v1.0.7 (2026-12-25)
+ - Added an icon and a description of what the repository contains
+v1.0.6
 - Use GitHub raw URLs for Kodi repository index and add-on ZIP downloads
 - Avoid custom-domain proxy blocks when Kodi refreshes the repository</news>
         <platform>all</platform>
         <license>GPL-2.0-only</license>
+        <assets>
+            <icon>resources/icon.png</icon>
+        </assets>
     </extension>
 </addon>

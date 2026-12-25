@@ -54,7 +54,14 @@
 					<width>auto</width>
 					<label> - $INFO[ListItem.label]</label>
 					<shadowcolor>text_shadow</shadowcolor>
-					<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Art(poster)) + Control.HasFocus($PARAM[list_id])</visible>
+					<visible>!Control.IsVisible(29900) + !String.IsEmpty(Container($PARAM[list_id]).ListItem.Art(poster)) + Control.HasFocus($PARAM[list_id])</visible>
+				</control>
+				<control type="label">
+					<width>auto</width>
+					<label>$INFO[Container($PARAM[list_id]).CurrentItem,   ,]$INFO[Container($PARAM[list_id]).NumItems, / ,]</label>
+					<textcolor>grey</textcolor>
+					<shadowcolor>text_shadow</shadowcolor>
+					<visible>Control.IsVisible(29900) + Control.HasFocus($PARAM[list_id])</visible>
 				</control>
 			</control>
 		</definition>
@@ -617,21 +624,21 @@
 	<include name="Lolop3CSFDWidgetList">
 		<include content="SCWidgetListPoster">
 			<param name="content_path" value="plugin://plugin.video.csfd-rebricek/?action=widget_film"/>
-			<param name="widget_header" value="Filmy"/>
+			<param name="widget_header" value="$LOCALIZE[31513]"/>
 			<param name="widget_target" value="videos"/>
 			<param name="list_id" value="26010"/>
 			<param name="widget_limit" value="30"/>
 		</include>
 		<include content="SCWidgetListPoster">
 			<param name="content_path" value="plugin://plugin.video.csfd-rebricek/?action=widget_serial"/>
-			<param name="widget_header" value="Seriály"/>
+			<param name="widget_header" value="$LOCALIZE[31514]"/>
 			<param name="widget_target" value="videos"/>
 			<param name="list_id" value="26020"/>
 			<param name="widget_limit" value="30"/>
 		</include>
 		<include content="SCWidgetListPoster">
 			<param name="content_path" value="plugin://plugin.video.csfd-rebricek/?action=widget_serie"/>
-			<param name="widget_header" value="Série"/>
+			<param name="widget_header" value="$LOCALIZE[31515]"/>
 			<param name="widget_target" value="videos"/>
 			<param name="list_id" value="26030"/>
 			<param name="widget_limit" value="30"/>
@@ -641,173 +648,13 @@
 	<!-- SC Settings -->
 	<include name="SCGlobalSettings">
 		<control type="radiobutton" id="9006">
-            <label>Stream Cinema zobrazit MPAA hodnotenie v zozname</label>
+            <label>Stream Cinema: zobraziť MPAA hodnotenie v zozname</label>
             <include>DefaultSettingButton</include>
             <selected>Skin.HasSetting(sc_show_mpaa_rating)</selected>
             <onclick>Skin.ToggleSetting(sc_show_mpaa_rating)</onclick>
         </control>
 	</include>
 	<include name="SCHomeMenuSettings">
-        <control type="radiobutton" id="900">
-            <label>Stream Cinema Filmy</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_movies)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_movies)</onclick>
-        </control>
-        <control type="radiobutton" id="9010">
-            <label>- Kategorie</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_movies_categories)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_movies_categories)</onclick>
-            <enable>Skin.HasSetting(sc_home_movies)</enable>
-        </control>
-        <control type="radiobutton" id="9011">
-            <label>- Posledne sledovane</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_movies_history)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_movies_history)</onclick>
-            <enable>Skin.HasSetting(sc_home_movies)</enable>
-        </control>
-        <control type="radiobutton" id="9020">
-            <label>- Novinky</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_movies_new)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_movies_new)</onclick>
-            <enable>Skin.HasSetting(sc_home_movies)</enable>
-        </control>
-        <control type="radiobutton" id="9021">
-            <label>- Najnovsie pridane</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_movies_new_streams)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_movies_new_streams)</onclick>
-            <enable>Skin.HasSetting(sc_home_movies)</enable>
-        </control>
-        <control type="radiobutton" id="9030">
-            <label>- Kids</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_movies_kids)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_movies_kids)</onclick>
-            <enable>Skin.HasSetting(sc_home_movies)</enable>
-        </control>
-        <control type="radiobutton" id="9040">
-            <label>- Disney</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_movies_disney)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_movies_disney)</onclick>
-            <enable>Skin.HasSetting(sc_home_movies)</enable>
-        </control>
-        <control type="radiobutton" id="9050">
-            <label>- HDR</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_movies_hdr)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_movies_hdr)</onclick>
-            <enable>Skin.HasSetting(sc_home_movies)</enable>
-        </control>
-        <control type="radiobutton" id="9060">
-            <label>- Netflix</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_movies_netflix)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_movies_netflix)</onclick>
-            <enable>Skin.HasSetting(sc_home_movies)</enable>
-        </control>
-        <control type="radiobutton" id="9070">
-            <label>- Nahodne</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_movies_random)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_movies_random)</onclick>
-            <enable>Skin.HasSetting(sc_home_movies)</enable>
-        </control>
-        <!-- Serialy -->
-        <control type="radiobutton" id="910">
-            <label>Stream Cinema Serialy</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_series)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_series)</onclick>
-        </control>
-        <control type="radiobutton" id="9110">
-            <label>- Kategorie</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_series_categories)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_series_categories)</onclick>
-            <enable>Skin.HasSetting(sc_home_series)</enable>
-        </control>
-        <control type="radiobutton" id="9120">
-            <label>- Novinky</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_series_new)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_series_new)</onclick>
-            <enable>Skin.HasSetting(sc_home_series)</enable>
-        </control>
-        <control type="radiobutton" id="9121">
-            <label>- Najnovsie pridane</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_series_new_streams)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_series_new_streams)</onclick>
-            <enable>Skin.HasSetting(sc_home_series)</enable>
-        </control>
-        <control type="radiobutton" id="9130">
-            <label>- Posledne sledovane</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_series_history)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_series_history)</onclick>
-            <enable>Skin.HasSetting(sc_home_series)</enable>
-        </control>
-        <control type="radiobutton" id="9140">
-            <label>- Kids</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_series_kids)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_series_kids)</onclick>
-            <enable>Skin.HasSetting(sc_home_series)</enable>
-        </control>
-        <control type="radiobutton" id="9150">
-            <label>- Nahodne</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_series_random)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_series_random)</onclick>
-            <enable>Skin.HasSetting(sc_home_series)</enable>
-        </control>
-        <control type="radiobutton" id="9160">
-            <label>- Nedopozerane</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_series_upcomming)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_series_upcomming)</onclick>
-            <enable>Skin.HasSetting(sc_home_series)</enable>
-        </control>
-        <!-- Koncerty -->
-        <control type="radiobutton" id="920">
-            <label>Stream Cinema Koncerty</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_concerts)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_concerts)</onclick>
-        </control>
-        <!-- Dokumentarne -->
-        <control type="radiobutton" id="930">
-            <label>Stream Cinema Dokumentarne</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_documentary)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_documentary)</onclick>
-        </control>
-        <!-- Anime -->
-        <control type="radiobutton" id="940">
-            <label>Stream Cinema Anime</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_anime)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_anime)</onclick>
-        </control>
-        <!-- Sport -->
-        <control type="radiobutton" id="950">
-            <label>Stream Cinema Sport</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_home_sport)</selected>
-            <onclick>Skin.ToggleSetting(sc_home_sport)</onclick>
-        </control>
-        <!-- Watchlist -->
-        <control type="radiobutton" id="960">
-            <label>Stream Cinema Trakt Watchlist</label>
-            <include>DefaultSettingButton</include>
-            <selected>Skin.HasSetting(sc_trakt_watchlist)</selected>
-            <onclick>Skin.ToggleSetting(sc_trakt_watchlist)</onclick>
-        </control>
         <!-- ČSFD Rebríček -->
         <control type="radiobutton" id="970">
             <label>ČSFD Rebríček</label>
@@ -881,16 +728,6 @@
 		<include content="SCInfoWidget" condition="Skin.HasSetting(sc_home_series_kids)"><param name="list_id" value="5912"/></include>
 		<include content="SCInfoWidget" condition="Skin.HasSetting(sc_home_series_random)"><param name="list_id" value="5913"/></include>
 		<include content="SCInfoWidget" condition="Skin.HasSetting(sc_home_series_upcomming)"><param name="list_id" value="5914"/></include>
-
-		<include content="CSFDInfoWidget" condition="Skin.HasSetting(csfd_home)"><param name="list_id" value="26010"/><param name="section_label" value="CSFD Filmy"/></include>
-		<include content="CSFDInfoWidget" condition="Skin.HasSetting(csfd_home)"><param name="list_id" value="26020"/><param name="section_label" value="CSFD Serialy"/></include>
-		<include content="CSFDInfoWidget" condition="Skin.HasSetting(csfd_home)"><param name="list_id" value="26030"/><param name="section_label" value="CSFD Serie"/></include>
-	</include>
-
-	<include name="Lolop3HomeInfoWidgets">
-		<include content="CSFDInfoWidget" condition="Skin.HasSetting(csfd_home)"><param name="list_id" value="26010"/><param name="section_label" value="Filmy"/></include>
-		<include content="CSFDInfoWidget" condition="Skin.HasSetting(csfd_home)"><param name="list_id" value="26020"/><param name="section_label" value="Seriály"/></include>
-		<include content="CSFDInfoWidget" condition="Skin.HasSetting(csfd_home)"><param name="list_id" value="26030"/><param name="section_label" value="Série"/></include>
 	</include>
 
 	<include name="SCInfoWidget">
@@ -947,202 +784,6 @@
 						<shadowcolor>text_shadow</shadowcolor>
 						<autoscroll delay="3000" time="1000" repeat="10000">Skin.HasSetting(autoscroll)</autoscroll>
 						<visible>!Container($PARAM[list_id]).ListItem.IsCollection</visible>
-					</control>
-				</control>
-			</control>
-		</definition>
-	</include>
-
-	<include name="CSFDInfoWidget">
-		<param name="section_label">CSFD</param>
-		<definition>
-			<control type="group" id="99998">
-				<visible>String.IsEqual(Container(9000).ListItem.Property(id),csfd) + !Container($PARAM[list_id]).IsUpdating + Control.HasFocus($PARAM[list_id]) + !Control.HasFocus(9000) + !ControlGroup(700).HasFocus + !ControlGroup(710).HasFocus + !String.IsEmpty(Container($PARAM[list_id]).ListItem.Label)</visible>
-				<include>OpenClose_Left</include>
-				<include>Visible_Left</include>
-				<include content="ContentPanel">
-					<param name="width" value="522" />
-				</include>
-				<control type="group">
-					<left>20</left>
-					<top>88</top>
-					<width>442</width>
-					<bottom>30</bottom>
-					<control type="label">
-						<left>0</left>
-						<top>0</top>
-						<width>442</width>
-						<height>28</height>
-						<label>[B]$PARAM[section_label][/B]</label>
-						<font>font12</font>
-						<textcolor>button_focus</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-					</control>
-					<control type="textbox">
-						<left>0</left>
-						<top>26</top>
-						<width>442</width>
-						<height>104</height>
-						<font>font32_title</font>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Label]</label>
-						<shadowcolor>text_shadow</shadowcolor>
-					</control>
-					<control type="image">
-						<left>0</left>
-						<top>144</top>
-						<width>142</width>
-						<height>210</height>
-						<texture colordiffuse="18FFFFFF">colors/white.png</texture>
-					</control>
-					<control type="image">
-						<left>8</left>
-						<top>152</top>
-						<width>126</width>
-						<height>194</height>
-						<aspectratio align="center" aligny="center">scale</aspectratio>
-						<texture fallback="special://skin/extras/backgrounds/pattern2.jpg">$INFO[Container($PARAM[list_id]).ListItem.Art(thumb)]</texture>
-					</control>
-					<control type="image">
-						<left>158</left>
-						<top>144</top>
-						<width>284</width>
-						<height>210</height>
-						<texture colordiffuse="18FFFFFF">colors/white.png</texture>
-					</control>
-					<control type="label">
-						<left>178</left>
-						<top>162</top>
-						<width>244</width>
-						<height>56</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Rating(csfd), , / 10]</label>
-						<font>font32_title</font>
-						<textcolor>button_focus</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Rating(csfd))</visible>
-					</control>
-					<control type="label">
-						<left>178</left>
-						<top>162</top>
-						<width>244</width>
-						<height>56</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Rating, , / 10]</label>
-						<font>font32_title</font>
-						<textcolor>button_focus</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>String.IsEmpty(Container($PARAM[list_id]).ListItem.Rating(csfd)) + !String.IsEmpty(Container($PARAM[list_id]).ListItem.Rating)</visible>
-					</control>
-					<control type="label">
-						<left>178</left>
-						<top>220</top>
-						<width>244</width>
-						<height>22</height>
-						<label>Zdroj hodnotenia: $INFO[Container($PARAM[list_id]).ListItem.Property(rating_origin)]</label>
-						<font>font12</font>
-						<textcolor>grey2</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Property(rating_origin))</visible>
-					</control>
-					<control type="label">
-						<left>178</left>
-						<top>220</top>
-						<width>244</width>
-						<height>22</height>
-						<label>Typ hodnotenia: $INFO[Container($PARAM[list_id]).ListItem.Property(rating_type_label)]</label>
-						<font>font12</font>
-						<textcolor>grey2</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>String.IsEmpty(Container($PARAM[list_id]).ListItem.Property(rating_origin)) + !String.IsEmpty(Container($PARAM[list_id]).ListItem.Property(rating_type_label))</visible>
-					</control>
-					<control type="label">
-						<left>178</left>
-						<top>246</top>
-						<width>244</width>
-						<height>22</height>
-						<label>Rok: $INFO[Container($PARAM[list_id]).ListItem.Year]</label>
-						<font>font14</font>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Year)</visible>
-					</control>
-					<control type="textbox">
-						<left>178</left>
-						<top>272</top>
-						<width>244</width>
-						<height>42</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Genre]</label>
-						<font>font14</font>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Genre)</visible>
-					</control>
-					<control type="textbox">
-						<left>178</left>
-						<top>320</top>
-						<width>244</width>
-						<height>28</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Country]</label>
-						<font>font14</font>
-						<textcolor>grey2</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Country)</visible>
-					</control>
-					<control type="label">
-						<left>178</left>
-						<top>350</top>
-						<width>244</width>
-						<height>22</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Votes(csfd), , $LOCALIZE[31511]]</label>
-						<font>font12</font>
-						<textcolor>grey2</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Votes(csfd))</visible>
-					</control>
-					<control type="label">
-						<left>178</left>
-						<top>350</top>
-						<width>244</width>
-						<height>22</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Votes, , $LOCALIZE[31511]]</label>
-						<font>font12</font>
-						<textcolor>grey2</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>String.IsEmpty(Container($PARAM[list_id]).ListItem.Votes(csfd)) + !String.IsEmpty(Container($PARAM[list_id]).ListItem.Votes)</visible>
-					</control>
-					<control type="image">
-						<left>0</left>
-						<top>386</top>
-						<width>442</width>
-						<height>436</height>
-						<texture colordiffuse="14FFFFFF">colors/white.png</texture>
-					</control>
-					<control type="textbox">
-						<left>18</left>
-						<top>404</top>
-						<width>406</width>
-						<height>380</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.PlotOutline]</label>
-						<font>font16</font>
-						<shadowcolor>text_shadow</shadowcolor>
-						<autoscroll delay="3500" time="900" repeat="10000">Skin.HasSetting(autoscroll)</autoscroll>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.PlotOutline)</visible>
-					</control>
-					<control type="textbox">
-						<left>18</left>
-						<top>404</top>
-						<width>406</width>
-						<height>380</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Plot]</label>
-						<font>font16</font>
-						<shadowcolor>text_shadow</shadowcolor>
-						<autoscroll delay="3500" time="900" repeat="10000">Skin.HasSetting(autoscroll)</autoscroll>
-						<visible>String.IsEmpty(Container($PARAM[list_id]).ListItem.PlotOutline) + !String.IsEmpty(Container($PARAM[list_id]).ListItem.Plot)</visible>
-					</control>
-					<control type="label">
-						<left>18</left>
-						<top>658</top>
-						<width>406</width>
-						<height>24</height>
-						<label>[COLOR button_focus]Enter[/COLOR] $LOCALIZE[31512]</label>
-						<font>font12</font>
-						<shadowcolor>text_shadow</shadowcolor>
 					</control>
 				</control>
 			</control>
@@ -1261,209 +902,245 @@
 		</item>
 	</include>
 
-	<include name="KolopHomeInfoWidgets">
-		<include content="CSFDInfoWidget" condition="Skin.HasSetting(csfd_home)">
-			<param name="list_id" value="26010"/>
-			<param name="section_label" value="$LOCALIZE[31513]"/>
-		</include>
-		<include content="CSFDInfoWidget" condition="Skin.HasSetting(csfd_home)">
-			<param name="list_id" value="26020"/>
-			<param name="section_label" value="$LOCALIZE[31514]"/>
-		</include>
-		<include content="CSFDInfoWidget" condition="Skin.HasSetting(csfd_home)">
-			<param name="list_id" value="26030"/>
-			<param name="section_label" value="$LOCALIZE[31515]"/>
-		</include>
-		<include content="KolopInfoWidget">
-			<param name="menu_id" value="sc-movies"/>
-			<param name="list_id" value="27005"/>
-			<param name="section_label" value="$LOCALIZE[31504] - $LOCALIZE[31501]"/>
-		</include>
-		<include content="KolopInfoWidget">
-			<param name="menu_id" value="sc-movies"/>
-			<param name="list_id" value="27015"/>
-			<param name="section_label" value="$LOCALIZE[31504] - $LOCALIZE[31517]"/>
-		</include>
-		<include content="KolopInfoWidget">
-			<param name="menu_id" value="sc-movies"/>
-			<param name="list_id" value="27010"/>
-			<param name="section_label" value="$LOCALIZE[31504] - $LOCALIZE[31502]"/>
-		</include>
-		<include content="KolopInfoWidget">
-			<param name="menu_id" value="sc-movies"/>
-			<param name="list_id" value="27020"/>
-			<param name="section_label" value="$LOCALIZE[31504] - $LOCALIZE[31503]"/>
-		</include>
-		<include content="KolopInfoWidget">
-			<param name="menu_id" value="sc-series"/>
-			<param name="list_id" value="28005"/>
-			<param name="section_label" value="$LOCALIZE[31505] - $LOCALIZE[31501]"/>
-		</include>
-		<include content="KolopInfoWidget">
-			<param name="menu_id" value="sc-series"/>
-			<param name="list_id" value="28010"/>
-			<param name="section_label" value="$LOCALIZE[31505] - $LOCALIZE[31502]"/>
-		</include>
-		<include content="KolopInfoWidget">
-			<param name="menu_id" value="sc-series"/>
-			<param name="list_id" value="28020"/>
-			<param name="section_label" value="$LOCALIZE[31505] - $LOCALIZE[31503]"/>
-		</include>
+	<!-- Info panel of the Kolop and CSFD rows. There is only one: without a container id ListItem is the item of the focused row. -->
+	<expression name="kolop_csfd_row">Control.HasFocus(26010) | Control.HasFocus(26020) | Control.HasFocus(26030)</expression>
+	<expression name="kolop_row">Control.HasFocus(26010) | Control.HasFocus(26020) | Control.HasFocus(26030) | Control.HasFocus(27005) | Control.HasFocus(27015) | Control.HasFocus(27010) | Control.HasFocus(27020) | Control.HasFocus(28005) | Control.HasFocus(28010) | Control.HasFocus(28020)</expression>
+	<expression name="kolop_fanart">$EXP[kolop_row] + !Skin.HasSetting(no_fanart) + !String.IsEmpty(ListItem.Art(fanart)) + !String.IsEqual(ListItem.Art(fanart),ListItem.Art(poster))</expression>
+	<variable name="KolopSectionVar">
+		<value condition="Control.HasFocus(26010)">$LOCALIZE[31510] · $LOCALIZE[31513]</value>
+		<value condition="Control.HasFocus(26020)">$LOCALIZE[31510] · $LOCALIZE[31514]</value>
+		<value condition="Control.HasFocus(26030)">$LOCALIZE[31510] · $LOCALIZE[31515]</value>
+		<value condition="Control.HasFocus(27005)">$LOCALIZE[31504] · $LOCALIZE[31501]</value>
+		<value condition="Control.HasFocus(27015)">$LOCALIZE[31504] · $LOCALIZE[31517]</value>
+		<value condition="Control.HasFocus(27010)">$LOCALIZE[31504] · $LOCALIZE[31502]</value>
+		<value condition="Control.HasFocus(27020)">$LOCALIZE[31504] · $LOCALIZE[31503]</value>
+		<value condition="Control.HasFocus(28005)">$LOCALIZE[31505] · $LOCALIZE[31501]</value>
+		<value condition="Control.HasFocus(28010)">$LOCALIZE[31505] · $LOCALIZE[31502]</value>
+		<value condition="Control.HasFocus(28020)">$LOCALIZE[31505] · $LOCALIZE[31503]</value>
+	</variable>
+	<variable name="KolopTitleVar">
+		<value condition="String.IsEmpty(ListItem.Title) | Control.HasFocus(27005) | Control.HasFocus(28005)">$INFO[ListItem.Label]</value>
+		<value>$INFO[ListItem.Title]</value>
+	</variable>
+	<variable name="KolopMetaVar">
+		<value condition="!String.IsEmpty(ListItem.Property(kolop_meta))">$INFO[ListItem.Property(kolop_meta)]</value>
+		<value>$INFO[ListItem.Year]$INFO[ListItem.Duration(mins), · , min]</value>
+	</variable>
+	<variable name="KolopFanartVar">
+		<value condition="$EXP[kolop_fanart]">$INFO[ListItem.Art(fanart)]</value>
+	</variable>
+
+	<!-- Picture of the focused title behind the home screen. At 4K a full-screen picture costs the Pi almost half
+	     of its frames even when it stands still, so it leaves on a key press and comes back after a second of rest. -->
+	<include name="KolopHomeFanart">
+		<control type="group">
+			<depth>DepthBackground</depth>
+			<animation effect="fade" start="0" end="100" time="400">WindowOpen</animation>
+			<animation effect="fade" start="100" end="0" time="300">WindowClose</animation>
+			<animation effect="fade" time="400">VisibleChange</animation>
+			<visible>!Player.HasMedia + !Skin.HasSetting(no_fanart)</visible>
+			<control type="image">
+				<include>FullScreenDimensions</include>
+				<aspectratio>scale</aspectratio>
+				<fadetime>400</fadetime>
+				<animation effect="fade" start="100" end="0" time="150">Hidden</animation>
+				<texture background="true" colordiffuse="FF484848">$VAR[KolopFanartVar]</texture>
+				<visible>System.IdleTime(1) + $EXP[kolop_row]</visible>
+			</control>
+		</control>
 	</include>
 
-	<include name="KolopInfoWidget">
-		<param name="section_label">Kolop</param>
-		<param name="menu_id">sc-movies</param>
+	<!-- Rating colours as on CSFD: from 70 % red, from 30 % blue, below grey -->
+	<include name="KolopRatingColors">
+		<param name="infolabel">ListItem.Rating</param>
+		<param name="texture">colors/white.png</param>
+		<param name="left">0</param>
+		<param name="top">0</param>
+		<param name="width">44</param>
+		<param name="height">44</param>
+		<definition>
+			<control type="image">
+				<left>$PARAM[left]</left>
+				<top>$PARAM[top]</top>
+				<width>$PARAM[width]</width>
+				<height>$PARAM[height]</height>
+				<texture colordiffuse="FFBA0304">$PARAM[texture]</texture>
+				<visible>Integer.IsGreaterOrEqual($PARAM[infolabel],7)</visible>
+			</control>
+			<control type="image">
+				<left>$PARAM[left]</left>
+				<top>$PARAM[top]</top>
+				<width>$PARAM[width]</width>
+				<height>$PARAM[height]</height>
+				<texture colordiffuse="FF4A77A8">$PARAM[texture]</texture>
+				<visible>Integer.IsGreaterOrEqual($PARAM[infolabel],3) + !Integer.IsGreaterOrEqual($PARAM[infolabel],7)</visible>
+			</control>
+			<control type="image">
+				<left>$PARAM[left]</left>
+				<top>$PARAM[top]</top>
+				<width>$PARAM[width]</width>
+				<height>$PARAM[height]</height>
+				<texture colordiffuse="FF5E5E5E">$PARAM[texture]</texture>
+				<visible>!Integer.IsGreaterOrEqual($PARAM[infolabel],3)</visible>
+			</control>
+		</definition>
+	</include>
+
+	<include name="KolopRatingTag">
+		<param name="infolabel">ListItem.Rating</param>
 		<definition>
 			<control type="group">
-				<visible>String.IsEqual(Container(9000).ListItem.Property(id),$PARAM[menu_id]) + !Container($PARAM[list_id]).IsUpdating + Control.HasFocus($PARAM[list_id]) + !Control.HasFocus(9000) + !ControlGroup(700).HasFocus + !String.IsEmpty(Container($PARAM[list_id]).ListItem.Label)</visible>
-				<include>OpenClose_Left</include>
-				<include>Visible_Left</include>
-				<include content="ContentPanel">
-					<param name="width" value="522" />
+				<left>35</left>
+				<top>10</top>
+				<visible>!String.IsEmpty($PARAM[infolabel])</visible>
+				<include content="KolopRatingColors">
+					<param name="infolabel" value="$PARAM[infolabel]"/>
+					<param name="width" value="58"/>
+					<param name="height" value="38"/>
 				</include>
+				<control type="label">
+					<width>58</width>
+					<height>38</height>
+					<align>center</align>
+					<aligny>center</aligny>
+					<font>font25_title</font>
+					<label>$INFO[$PARAM[infolabel]]</label>
+				</control>
+			</control>
+		</definition>
+	</include>
+
+	<include name="KolopHomeInfoWidgets">
+		<control type="group" id="29900">
+			<visible>[$EXP[kolop_row]] + !String.IsEmpty(ListItem.Label)</visible>
+			<include>OpenClose_Left</include>
+			<animation effect="fade" start="0" end="100" time="300" tween="sine" easing="out">Visible</animation>
+			<control type="grouplist">
+				<left>32</left>
+				<top>112</top>
+				<width>400</width>
+				<bottom>30</bottom>
+				<orientation>vertical</orientation>
+				<itemgap>0</itemgap>
+				<control type="label">
+					<width>400</width>
+					<height>38</height>
+					<font>font10</font>
+					<label>[B]$VAR[KolopSectionVar][/B]</label>
+					<textcolor>button_focus</textcolor>
+					<shadowcolor>text_shadow</shadowcolor>
+				</control>
+				<control type="textbox">
+					<width>400</width>
+					<height max="132">auto</height>
+					<font>font32_title</font>
+					<label>$VAR[KolopTitleVar]</label>
+					<shadowcolor>text_shadow</shadowcolor>
+				</control>
 				<control type="group">
-					<left>20</left>
-					<top>88</top>
-					<width>442</width>
-					<bottom>30</bottom>
+					<width>400</width>
+					<height>68</height>
+					<visible>!String.IsEmpty(ListItem.Rating)</visible>
+					<include content="KolopRatingColors">
+						<param name="top" value="10"/>
+						<param name="width" value="80"/>
+						<param name="height" value="48"/>
+					</include>
 					<control type="label">
 						<left>0</left>
-						<top>0</top>
-						<width>442</width>
-						<height>28</height>
-						<label>[B]$PARAM[section_label][/B]</label>
-						<font>font12</font>
-						<textcolor>button_focus</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-					</control>
-					<control type="textbox">
-						<left>0</left>
-						<top>26</top>
-						<width>442</width>
-						<height>104</height>
+						<top>10</top>
+						<width>80</width>
+						<height>48</height>
+						<align>center</align>
+						<aligny>center</aligny>
 						<font>font32_title</font>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Label]</label>
-						<shadowcolor>text_shadow</shadowcolor>
-					</control>
-					<control type="image">
-						<left>0</left>
-						<top>144</top>
-						<width>142</width>
-						<height>210</height>
-						<texture colordiffuse="18FFFFFF">colors/white.png</texture>
-					</control>
-					<control type="image">
-						<left>8</left>
-						<top>152</top>
-						<width>126</width>
-						<height>194</height>
-						<aspectratio align="center" aligny="center">scale</aspectratio>
-						<texture fallback="special://skin/extras/backgrounds/pattern2.jpg">$INFO[Container($PARAM[list_id]).ListItem.Art(thumb)]</texture>
-					</control>
-					<control type="image">
-						<left>158</left>
-						<top>144</top>
-						<width>284</width>
-						<height>210</height>
-						<texture colordiffuse="18FFFFFF">colors/white.png</texture>
+						<label>$INFO[ListItem.Rating]</label>
 					</control>
 					<control type="label">
-						<left>178</left>
-						<top>162</top>
-						<width>244</width>
-						<height>56</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Rating, , / 10]</label>
-						<font>font32_title</font>
-						<textcolor>button_focus</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Rating)</visible>
-					</control>
-					<control type="label">
-						<left>178</left>
-						<top>220</top>
-						<width>244</width>
-						<height>24</height>
-						<label>Rok: $INFO[Container($PARAM[list_id]).ListItem.Year]</label>
-						<font>font14</font>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Year)</visible>
-					</control>
-					<control type="textbox">
-						<left>178</left>
-						<top>248</top>
-						<width>244</width>
-						<height>46</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Genre]</label>
-						<font>font14</font>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Genre)</visible>
-					</control>
-					<control type="label">
-						<left>178</left>
-						<top>300</top>
-						<width>244</width>
-						<height>22</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Country]</label>
+						<left>96</left>
+						<top>10</top>
+						<width>304</width>
+						<height>48</height>
+						<aligny>center</aligny>
 						<font>font12</font>
-						<textcolor>grey2</textcolor>
+						<label>$INFO[ListItem.Votes,, $LOCALIZE[31511]]</label>
+						<textcolor>grey</textcolor>
 						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Country)</visible>
-					</control>
-					<control type="label">
-						<left>178</left>
-						<top>328</top>
-						<width>244</width>
-						<height>22</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Votes, , $LOCALIZE[31511]]</label>
-						<font>font12</font>
-						<textcolor>grey2</textcolor>
-						<shadowcolor>text_shadow</shadowcolor>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.Votes)</visible>
-					</control>
-					<control type="image">
-						<left>0</left>
-						<top>386</top>
-						<width>442</width>
-						<height>436</height>
-						<texture colordiffuse="14FFFFFF">colors/white.png</texture>
-					</control>
-					<control type="textbox">
-						<left>18</left>
-						<top>404</top>
-						<width>406</width>
-						<height>380</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.PlotOutline]</label>
-						<font>font16</font>
-						<shadowcolor>text_shadow</shadowcolor>
-						<autoscroll delay="3500" time="900" repeat="10000">Skin.HasSetting(autoscroll)</autoscroll>
-						<visible>!String.IsEmpty(Container($PARAM[list_id]).ListItem.PlotOutline)</visible>
-					</control>
-					<control type="textbox">
-						<left>18</left>
-						<top>404</top>
-						<width>406</width>
-						<height>380</height>
-						<label>$INFO[Container($PARAM[list_id]).ListItem.Plot]</label>
-						<font>font16</font>
-						<shadowcolor>text_shadow</shadowcolor>
-						<autoscroll delay="3500" time="900" repeat="10000">Skin.HasSetting(autoscroll)</autoscroll>
-						<visible>String.IsEmpty(Container($PARAM[list_id]).ListItem.PlotOutline) + !String.IsEmpty(Container($PARAM[list_id]).ListItem.Plot)</visible>
+						<visible>Integer.IsGreater(ListItem.Votes,0)</visible>
 					</control>
 				</control>
+				<include content="KolopInfoLine">
+					<param name="label" value="$VAR[KolopMetaVar]"/>
+				</include>
+				<control type="textbox">
+					<width>400</width>
+					<height max="70">auto</height>
+					<font>font12</font>
+					<label>$INFO[ListItem.Genre]</label>
+					<shadowcolor>text_shadow</shadowcolor>
+					<visible>!String.IsEmpty(ListItem.Genre)</visible>
+				</control>
+				<include content="KolopInfoLine">
+					<param name="label" value="$INFO[ListItem.Country]"/>
+					<param name="textcolor" value="grey"/>
+					<param name="visible" value="!String.IsEmpty(ListItem.Country)"/>
+				</include>
+				<include content="KolopInfoLine">
+					<param name="label" value="[COLOR grey]$LOCALIZE[31518]:[/COLOR] $INFO[ListItem.Property(kolop_langs)]"/>
+					<param name="visible" value="!String.IsEmpty(ListItem.Property(kolop_langs))"/>
+				</include>
+				<include content="KolopInfoLine">
+					<param name="label" value="$LOCALIZE[31512]"/>
+					<param name="textcolor" value="button_focus"/>
+					<param name="visible" value="$EXP[kolop_csfd_row]"/>
+				</include>
+				<control type="group">
+					<width>400</width>
+					<height>32</height>
+					<control type="image">
+						<top>15</top>
+						<width>400</width>
+						<height>2</height>
+						<texture colordiffuse="30FFFFFF">colors/white.png</texture>
+					</control>
+				</control>
+				<control type="textbox">
+					<width>400</width>
+					<height>481</height>
+					<font>font27</font>
+					<label>$INFO[ListItem.Plot]</label>
+					<shadowcolor>text_shadow</shadowcolor>
+					<autoscroll delay="5000" time="1500" repeat="10000">Skin.HasSetting(autoscroll)</autoscroll>
+				</control>
+			</control>
+		</control>
+	</include>
+	<include name="KolopInfoLine">
+		<param name="textcolor">white</param>
+		<param name="visible">true</param>
+		<definition>
+			<control type="label">
+				<width>400</width>
+				<height>36</height>
+				<aligny>center</aligny>
+				<font>font12</font>
+				<label>$PARAM[label]</label>
+				<textcolor>$PARAM[textcolor]</textcolor>
+				<shadowcolor>text_shadow</shadowcolor>
+				<visible>$PARAM[visible]</visible>
 			</control>
 		</definition>
 	</include>
 
 	<include name="KolopGlobalSettings">
 		<control type="radiobutton" id="9905">
-			<label>Kolop info widget na home</label>
+			<label>$LOCALIZE[31519]</label>
 			<include>DefaultSettingButton</include>
 			<selected>Skin.HasSetting(show_hp_infowidget)</selected>
 			<onclick>Skin.ToggleSetting(show_hp_infowidget)</onclick>
 		</control>
 		<control type="button" id="9906">
-			<label>Otvorit nastavenia addonu Kolop</label>
+			<label>$LOCALIZE[31520]</label>
 			<include>DefaultSettingButton</include>
 			<onclick>Addon.OpenSettings(plugin.video.kolop)</onclick>
 		</control>
@@ -1471,7 +1148,7 @@
 
 	<include name="KolopHomeMenuSettings">
 		<control type="button" id="9910">
-			<label>Kolop zdroje a limit poloziek</label>
+			<label>$LOCALIZE[31521]</label>
 			<include>DefaultSettingButton</include>
 			<onclick>Addon.OpenSettings(plugin.video.kolop)</onclick>
 		</control>

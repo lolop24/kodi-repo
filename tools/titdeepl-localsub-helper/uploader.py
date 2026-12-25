@@ -561,7 +561,8 @@ def wait_for_submit_result(page: Page, timeout_ms: int) -> None:
         body = safe_body_text(page)
         if "403 Forbidden" in body:
             raise RuntimeError("The site blocked the submission.")
-        if "Upload subtitles" not in body or "Movie Information" not in body:
+        # An empty body means the page could not be read yet, not that the form is gone.
+        if body and ("Upload subtitles" not in body or "Movie Information" not in body):
             return
         page.wait_for_timeout(1000)
 

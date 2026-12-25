@@ -5,8 +5,8 @@ msgstr ""
 "Language: cs_CZ\n"
 
 msgctxt "#30001"
-msgid "CSFD Rankings Lite"
-msgstr "CSFD Zebricky Lite"
+msgid "ČSFD Rankings Lite"
+msgstr "ČSFD Žebříčky Lite"
 
 msgctxt "#30002"
 msgid "Movies"
@@ -14,35 +14,35 @@ msgstr "Filmy"
 
 msgctxt "#30003"
 msgid "TV Series"
-msgstr "Serialy"
+msgstr "Seriály"
 
 msgctxt "#30004"
 msgid "Seasons"
-msgstr "Serie"
+msgstr "Série"
 
 msgctxt "#30005"
 msgid "Failed to load data."
-msgstr "Nepodarilo se nacist data."
+msgstr "Nepodařilo se načíst data."
 
 msgctxt "#30006"
 msgid "No reviews."
-msgstr "Zadne recenze."
+msgstr "Žádné recenze."
 
 msgctxt "#30007"
-msgid "CSFD Reviews (%d)"
-msgstr "CSFD recenze (%d)"
+msgid "ČSFD Reviews (%d)"
+msgstr "Recenze ČSFD (%d)"
 
 msgctxt "#30008"
-msgid "Load CSFD reviews"
-msgstr "Nacist CSFD recenze"
+msgid "Load ČSFD reviews"
+msgstr "Načíst recenze ČSFD"
 
 msgctxt "#30009"
 msgid "Reviews: %s (%d)"
 msgstr "Recenze: %s (%d)"
 
 msgctxt "#30010"
-msgid "Next -> (%d remaining)"
-msgstr "Dalsi -> (%d zbyva)"
+msgid "Next → (%d remaining)"
+msgstr "Další → (%d zbývá)"
 
 msgctxt "#30011"
 msgid "Year from"
@@ -50,4 +50,4 @@ msgstr "Rok od"
 
 msgctxt "#30012"
 msgid "Loading plots and reviews... (%d/%d)"
-msgstr "Nacitam popisy a recenze... (%d/%d)"
+msgstr "Načítám popisy a recenze... (%d/%d)"

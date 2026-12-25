@@ -902,7 +902,7 @@ msgstr ""
 
 #: /xml/Home.xml
 msgctxt "#31510"
-msgid "CSFD"
+msgid "ČSFD"
 msgstr ""
 
 #: /xml/SCMod.xml
@@ -912,7 +912,7 @@ msgstr ""
 
 #: /xml/SCMod.xml
 msgctxt "#31512"
-msgid "Press Enter to search in Stream Cinema"
+msgid "OK: search in Stream Cinema"
 msgstr ""
 
 #: /xml/SCMod.xml
@@ -938,6 +938,26 @@ msgstr ""
 #: /xml/SCMod.xml
 msgctxt "#31517"
 msgid "Dubbed new releases"
+msgstr ""
+
+#: /xml/SCMod.xml
+msgctxt "#31518"
+msgid "Languages"
+msgstr ""
+
+#: /xml/SCMod.xml
+msgctxt "#31519"
+msgid "Kolop: info panel on the home screen"
+msgstr ""
+
+#: /xml/SCMod.xml
+msgctxt "#31520"
+msgid "Open the Kolop add-on settings"
+msgstr ""
+
+#: /xml/SCMod.xml
+msgctxt "#31521"
+msgid "Kolop: sources and number of items"
 msgstr ""
 
 #: /xml/DialogPlayerProcessInfo.xml

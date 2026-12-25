@@ -8,7 +8,12 @@ Tento repozitar funguje ako jednoduchy Kodi add-on repository:
 - pre instalaciu z repozitara musi byt v tom istom priecinku aj verzionovany zip
 - root `addons.xml` a `addons.xml.md5` sa generuju zo suborov `addon.xml`
 
-`update_repo.py` iba regeneruje `addons.xml` a `addons.xml.md5`.
+`update_repo.py` pre kazdy addon:
+- vytvori chybajuci zip aktualnej verzie zo zdrojovych suborov
+- skontroluje, ci hotovy zip sedi so zdrojom (ak nie, nic nezapise a vypise, kde treba zvysit verziu)
+- pri vnorenych zdrojoch `<addon-id>/<addon-id>/` skopiruje `addon.xml`, ikonu a fanart k zipom, aby ich Kodi videlo v zozname
+
+Potom regeneruje `addons.xml`, `addons.xml.md5`, zip repozitara v roote a verzie v `index.html`.
 Commit a push na GitHub su v tomto repozitari manualny krok.
 
 ## Co musi mat novy addon
@@ -58,26 +63,24 @@ Skin:
 
 1. Zvys verziu v `addon.xml`.
 2. Uisti sa, ze addon priecinok obsahuje vsetko potrebne.
-3. Vytvor verzionovany zip v priecinku addonu:
-   - `plugin.video.kolop/plugin.video.kolop-1.1.0.zip`
-   - `skin.kolop/skin.kolop-1.0.0.zip`
+3. Pri novom addone pridaj jeho kartu do `index.html` (verziu doplni skript).
 4. Spusti:
 
-```powershell
-python .\update_repo.py
+```bash
+python3 update_repo.py
 ```
 
 5. Skontroluj zmeny:
 
-```powershell
+```bash
 git status --short
-git diff -- addons.xml addons.xml.md5
+git diff -- addons.xml addons.xml.md5 index.html
 ```
 
 6. Commitni a pushni:
 
-```powershell
-git add addons.xml addons.xml.md5 <addon-priecinok>
+```bash
+git add addons.xml addons.xml.md5 index.html <addon-priecinok>
 git commit -m "Add/update <addon-id> <version>"
 git push origin master
 ```
@@ -86,7 +89,9 @@ git push origin master
 
 - Bez noveho zipu Kodi neuvidi novu verziu na instalaciu, aj keby bol `addon.xml` uz pushnuty.
 - Bez regenerovaneho `addons.xml` sa novy addon v repozitari neobjavi.
-- Ak menis uz existujuci addon a nezvysis `version`, Kodi update vacsinou neponukne.
+- Ak menis uz existujuci addon a nezvysis `version`, Kodi update vacsinou neponukne. Hotovy zip uz zverejnenej verzie nemen.
+- Do zdrojov ani do predvolenych hodnot v `settings.xml` nepatria vlastne API kluce, tokeny ani hesla: repozitar je verejny a stare zipy v nom ostavaju.
+- Varianty (`skin.kolop.lite`, `skin.lolop.cs`, `skin.lolop.cs.lite`, `plugin.video.kolop.lite`, `plugin.video.lolop.cs`, `plugin.video.lolop.cs.lite`) su kopie s inymi id a limitmi. Opravu v jednom treba preniest aj do ostatnych.
 - Pre skiny je dobre drzat startup co najlahsi a widgety nacitavat lazy cez `plugin://...`.
 
 ## Zdroj dokumentacie Kodi

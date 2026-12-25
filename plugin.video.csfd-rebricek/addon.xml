@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="plugin.video.csfd-rebricek"
        name="ČSFD Rebríček"
-       version="12.10.2"
+       version="12.10.3"
        provider-name="CSFD-SC-Bridge">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
@@ -19,6 +19,20 @@
         <description lang="en_gb">Browse top movies, series and seasons from ČSFD rankings filtered by year. Each item shows rating, plot and reviews. Click any title to instantly search it in Stream Cinema.</description>
         <description lang="sk">Prehliadaj rebríčky filmov, seriálov a sérií z ČSFD s filtrom od roku. Každá položka zobrazuje hodnotenie, plot a recenzie. Kliknutím na titul sa otvorí vyhľadávanie priamo vo Stream Cinema.</description>
         <description lang="cs">Procházej žebříčky filmů, seriálů a sérií z ČSFD s filtrem od roku. Každá položka zobrazuje hodnocení, popis a recenze. Kliknutím na titul se otevře vyhledávání přímo ve Stream Cinema.</description>
+        <news>v12.10.3 (2026-12-25)
+ - Country and genres are separate again ("USADrama") and the first genre is no longer lost
+ - A failed ranking page no longer replaces a good one
+ - An outage of CSFD no longer hides ratings and plots for hours or weeks: it is not saved as a result and is tried again soon
+ - The cache with film details no longer grows without limit, which slowed down the home rows
+ - The original title is no longer mistaken for a Czech alternative one when searching in Stream Cinema
+ - Plots and reviews no longer have spaces before punctuation
+        </news>
         <platform>all</platform>
+        <license>GPL-2.0-or-later</license>
+        <source>https://github.com/lolop24/kodi-repo</source>
+        <assets>
+            <icon>resources/icon.png</icon>
+            <fanart>resources/fanart.jpg</fanart>
+        </assets>
     </extension>
 </addon>

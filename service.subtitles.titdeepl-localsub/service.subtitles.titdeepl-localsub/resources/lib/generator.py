@@ -14,25 +14,43 @@ READ_ENCODINGS = (
     "utf-8",
     "latin-1",
 )
+UKRAINIAN_READ_ENCODINGS = ("utf-8-sig", "utf-16", "windows-1251", "latin-1")
 
 
 LANGUAGE_NAME_HINTS = {
-    "cs": ("czech", "ces", "cze", ".cs.", "_cs_", "-cs-", " cz "),
-    "sk": ("slovak", "slk", "slo", ".sk.", "_sk_", "-sk-", " sk "),
-    "uk": ("ukrainian", "ukr", ".uk.", "_uk_", "-uk-", " ua ", ".ua."),
+    "cs": ("czech", "ces", "cze", "cs", "cz"),
+    "sk": ("slovak", "slk", "slo", "sk"),
+    "uk": ("ukrainian", "ukr", "uk", "ua"),
 }
+# Words that may follow the language code in a subtitle file name.
+LANGUAGE_NAME_SUFFIXES = ("forced", "sdh", "cc", "hi", "deepl", "upload", "dual")
 
 
 CS_MARKERS = ("\u011b", "\u0159", "\u016f")
 SK_MARKERS = ("\u00e4", "\u013a", "\u013e", "\u0155", "\u00f4", "d\u017e", "dz")
+SRT_TIMESTAMP_RE = re.compile(r"-?(?:(\d+)\s*:\s*)?(\d+)\s*:\s*(\d+)(?:\s*[.,:]\s*(\d+))?")
 PROTECTED_RE = re.compile(r"(\{[^}]*\}|<[^>]+>|\\[Nnh]|&[A-Za-z0-9#]+;)")
 
 
+class EmptySubtitleError(ValueError):
+    pass
+
+
 def guess_language_from_name(name):
-    lowered = " %s " % (name or "").lower()
-    for code, hints in LANGUAGE_NAME_HINTS.items():
-        if any(hint in lowered for hint in hints):
-            return code
+    stem, ext = os.path.splitext((name or "").lower())
+    if ext not in SUPPORTED_EXTENSIONS:
+        stem = (name or "").lower()
+    words = [word for word in re.split(r"[\W_]+", stem) if word]
+    while words and (words[-1] in LANGUAGE_NAME_SUFFIXES or words[-1].isdigit() and len(words[-1]) < 3):
+        words.pop()
+    # The language code closes the name, so the last hint wins over words from the title.
+    for index in range(len(words) - 1, -1, -1):
+        word = words[index]
+        if word == "uk" and index != len(words) - 1:
+            continue  # release region, e.g. "The.Office.UK.S01E01"
+        for code, hints in LANGUAGE_NAME_HINTS.items():
+            if word in hints or word.startswith(hints[0]):
+                return code
     return None
 
 
@@ -51,15 +69,33 @@ def safe_stem(path):
     return stem or "subtitle"
 
 
-def read_text_file(path):
+def read_text_file(path, encodings=READ_ENCODINGS):
     with open(path, "rb") as handle:
         raw = handle.read()
-    for encoding in READ_ENCODINGS:
+    for encoding in encodings:
+        # Without a BOM almost any 8-bit text "decodes" as UTF-16, into Chinese characters.
+        if encoding == "utf-16" and raw[:2] not in (b"\xff\xfe", b"\xfe\xff") and b"\x00" not in raw:
+            continue
         try:
             return raw.decode(encoding)
         except UnicodeDecodeError:
             continue
     return raw.decode("utf-8", errors="replace")
+
+
+def _write_text_atomic(path, text):
+    """An existing output file counts as a finished translation, so never leave half of it behind."""
+    temp_path = "%s.tmp" % path
+    try:
+        with open(temp_path, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+        os.replace(temp_path, path)
+    except Exception:
+        try:
+            os.remove(temp_path)
+        except OSError:
+            pass
+        raise
 
 
 def _is_srt_counter_line(line):
@@ -133,17 +169,16 @@ def _translate_jobs(jobs, translate_batch, source_language):
 
 
 def _parse_srt_timestamp(ts):
-    """Parse SRT/VTT timestamp like '00:01:23,456' or '00:01:23.456' to milliseconds."""
-    ts = ts.strip().replace(",", ".")
-    parts = ts.split(":")
-    if len(parts) == 3:
-        h, m, rest = parts
-        s_parts = rest.split(".")
-        s = s_parts[0]
-        ms = s_parts[1] if len(s_parts) > 1 else "0"
-        ms = ms.ljust(3, "0")[:3]
-        return int(h) * 3600000 + int(m) * 60000 + int(s) * 1000 + int(ms)
-    return 0
+    """Parse SRT/VTT timestamp like '00:01:23,456', '00:01:23.456' or VTT '01:23.456' to milliseconds.
+
+    Anything after the time (VTT cue settings, SRT coordinates) is ignored. Returns None if there is no time.
+    """
+    match = SRT_TIMESTAMP_RE.match(ts.strip())
+    if not match:
+        return None
+    h, m, s, ms = match.groups()
+    ms = (ms or "0").ljust(3, "0")[:3]
+    return int(h or 0) * 3600000 + int(m) * 60000 + int(s) * 1000 + int(ms)
 
 
 def _parse_srt_events(content):
@@ -214,7 +249,8 @@ def _parse_srt_events(content):
             text_lines.append(tl.strip())
             i += 1
 
-        if text_lines:
+        # A cue with an unreadable time cannot be shown, the rest of the file still can.
+        if text_lines and start_ms is not None and end_ms is not None:
             events.append((start_ms, end_ms, "\n".join(text_lines)))
 
     return events
@@ -310,7 +346,7 @@ def _generate_dual_ass(events, translated_events):
     for (start_ms, end_ms, original), translated in zip(events, translated_events):
         start = _ms_to_ass_timestamp(start_ms)
         end = _ms_to_ass_timestamp(end_ms)
-        orig_ass = _escape_ass_text(original)
+        orig_ass = _escape_ass_text(_strip_tags(original))
         trans_ass = _escape_ass_text(translated)
 
         # Original text on top (white)
@@ -332,7 +368,7 @@ def translate_subtitle_to_dual_ass(content, extension, translate_batch, source_l
         events = _parse_srt_events(content)
 
     if not events:
-        return content  # fallback: return as-is
+        raise EmptySubtitleError("No subtitle cues found in the file.")
 
     # Prepare texts for translation (strip tags for clean translation)
     jobs = []
@@ -343,7 +379,7 @@ def translate_subtitle_to_dual_ass(content, extension, translate_batch, source_l
     # Translate all at once
     translatable = [t for t in jobs if t]
     if not translatable:
-        return content
+        raise EmptySubtitleError("The subtitle file contains no text to translate.")
 
     translated_texts = translate_batch(translatable, source_language)
 
@@ -405,8 +441,7 @@ def generate_translated_subtitle(
     # Force .ass extension on output path
     if not target_path.lower().endswith(".ass"):
         target_path = os.path.splitext(target_path)[0] + ".ass"
-    with open(target_path, "w", encoding="utf-8", newline="") as handle:
-        handle.write(translated)
+    _write_text_atomic(target_path, translated)
 
     return {
         "path": target_path,
@@ -415,9 +450,9 @@ def generate_translated_subtitle(
     }
 
 
-def _parse_any_events(path):
+def _parse_any_events(path, encodings=READ_ENCODINGS):
     """Read a subtitle file and parse events from any supported format."""
-    content = read_text_file(path)
+    content = read_text_file(path, encodings)
     ext = os.path.splitext(path)[1].lower()
     if ext in (".ass", ".ssa"):
         return _parse_ass_events(content)
@@ -443,7 +478,7 @@ def merge_two_subtitles_to_dual_ass(
         Path to the output ASS file.
     """
     top_events = _parse_any_events(original_path)
-    bottom_events = _parse_any_events(ukrainian_path)
+    bottom_events = _parse_any_events(ukrainian_path, UKRAINIAN_READ_ENCODINGS)
 
     if not top_events and not bottom_events:
         raise ValueError("Both subtitle files are empty or unparseable")
@@ -473,7 +508,6 @@ def merge_two_subtitles_to_dual_ass(
     os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
     if not output_path.lower().endswith(".ass"):
         output_path = os.path.splitext(output_path)[0] + ".ass"
-    with open(output_path, "w", encoding="utf-8", newline="") as handle:
-        handle.write("".join(out))
+    _write_text_atomic(output_path, "".join(out))
 
     return output_path

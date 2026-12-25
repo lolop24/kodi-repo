@@ -678,7 +678,7 @@ msgstr "Tipy dne"
 
 msgctxt "#31501"
 msgid "Last watched"
-msgstr "Naposledy sledovane"
+msgstr "Naposledy sledované"
 
 msgctxt "#31502"
 msgid "New releases"
@@ -686,7 +686,7 @@ msgstr "Novinky"
 
 msgctxt "#31503"
 msgid "Recently added"
-msgstr "Nejnoveji pridane"
+msgstr "Nejnověji přidané"
 
 msgctxt "#31504"
 msgid "SC Movies"
@@ -694,35 +694,35 @@ msgstr "SC Filmy"
 
 msgctxt "#31505"
 msgid "SC Series"
-msgstr "SC Serialy"
+msgstr "SC Seriály"
 
 msgctxt "#31506"
 msgid "Random picks"
-msgstr "Nahodne"
+msgstr "Náhodné"
 
 msgctxt "#31507"
 msgid "Kids"
-msgstr "Detske"
+msgstr "Dětské"
 
 msgctxt "#31508"
 msgid "Unfinished"
-msgstr "Nedokoukane"
+msgstr "Nedokoukané"
 
 msgctxt "#31509"
 msgid "Add-ons"
-msgstr "Doplnky"
+msgstr "Doplňky"
 
 msgctxt "#31510"
-msgid "CSFD"
-msgstr "CSFD"
+msgid "ČSFD"
+msgstr "ČSFD"
 
 msgctxt "#31511"
 msgid "votes"
-msgstr "hlasu"
+msgstr "hlasů"
 
 msgctxt "#31512"
-msgid "Press Enter to search in Stream Cinema"
-msgstr "Enter otevre hledani ve Stream Cinema"
+msgid "OK: search in Stream Cinema"
+msgstr "OK: hledat ve Stream Cinema"
 
 msgctxt "#31513"
 msgid "Movies"
@@ -730,11 +730,11 @@ msgstr "Filmy"
 
 msgctxt "#31514"
 msgid "Series"
-msgstr "Serialy"
+msgstr "Seriály"
 
 msgctxt "#31515"
 msgid "Serie"
-msgstr "Serie"
+msgstr "Série"
 
 msgctxt "#31516"
 msgid "Categories"
@@ -742,7 +742,23 @@ msgstr "Kategorie"
 
 msgctxt "#31517"
 msgid "Dubbed new releases"
-msgstr "Novinky dabovane"
+msgstr "Novinky dabované"
+
+msgctxt "#31518"
+msgid "Languages"
+msgstr "Jazyky"
+
+msgctxt "#31519"
+msgid "Kolop: info panel on the home screen"
+msgstr "Kolop: panel s popisem na domovské obrazovce"
+
+msgctxt "#31520"
+msgid "Open the Kolop add-on settings"
+msgstr "Otevřít nastavení doplňku Kolop"
+
+msgctxt "#31521"
+msgid "Kolop: sources and number of items"
+msgstr "Kolop: zdroje a počet položek"
 
 #. Label to show the video codec name
 msgctxt "#31600"

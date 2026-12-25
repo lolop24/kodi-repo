@@ -6,13 +6,17 @@ import os
 import re
 
 try:
+    from http.client import HTTPException
     from urllib.error import HTTPError, URLError
     from urllib.parse import urlencode
     from urllib.request import Request, urlopen
 except ImportError:
+    from httplib import HTTPException
     from urllib2 import HTTPError, URLError, Request, urlopen
     from urllib import urlencode
 
+# A timeout or a dropped connection while reading the answer is not wrapped in URLError.
+NETWORK_ERRORS = (URLError, OSError, HTTPException)
 API_URL = "https://api.opensubtitles.com/api/v1/"
 API_KEY = "qo2wQs1PXwIHJsXvIiWXu1ZbVjaboPh6"
 USER_AGENT = "TitulkyDeepLSub v0.2.0"
@@ -43,7 +47,7 @@ def _api_get(endpoint, params=None):
     try:
         response = urlopen(request, timeout=TIMEOUT)
         return json.loads(response.read().decode("utf-8"))
-    except (HTTPError, URLError, ValueError):
+    except NETWORK_ERRORS + (ValueError,):
         return None
 
 
@@ -69,7 +73,7 @@ def _api_post(endpoint, body, auth_token=None):
             return json.loads(err_body)
         except Exception:
             return None
-    except (URLError, ValueError):
+    except NETWORK_ERRORS + (ValueError,):
         return None
 
 
@@ -148,7 +152,7 @@ def download_subtitle(file_id, auth_token=None, output_dir=None):
         return None
 
     download_url = result["link"]
-    file_name = result.get("file_name", "subtitle.srt")
+    file_name = os.path.basename((result.get("file_name") or "").replace("\\", "/")) or "subtitle.srt"
 
     # Download actual file content
     request = Request(download_url)
@@ -156,7 +160,7 @@ def download_subtitle(file_id, auth_token=None, output_dir=None):
     try:
         response = urlopen(request, timeout=DOWNLOAD_TIMEOUT)
         content = response.read()
-    except (HTTPError, URLError):
+    except NETWORK_ERRORS:
         return None
 
     if not content:

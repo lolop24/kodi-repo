@@ -346,11 +346,10 @@
 					<texture>$VAR[ItemStatusIconVar]</texture>
 				</control>
 			</control>
-			<control type="group">
-				<left>135</left>
-				<top>-8</top>
-				<include condition="Skin.HasSetting(circle_rating) | Skin.HasSetting(circle_userrating)">RatingCircle</include>
-			</control>
+			<include content="KolopRatingTag" condition="Skin.HasSetting(circle_userrating)">
+				<param name="infolabel" value="ListItem.UserRating" />
+			</include>
+			<include content="KolopRatingTag" condition="Skin.HasSetting(circle_rating)" />
 			<include content="SCMPAArating" condition="Skin.HasSetting(sc_show_mpaa_rating)">
 				<param name="top" value="330" />
 				<param name="left" value="230" />

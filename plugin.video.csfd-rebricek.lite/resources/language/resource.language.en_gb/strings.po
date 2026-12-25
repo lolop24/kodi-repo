@@ -5,8 +5,8 @@ msgstr ""
 "Language: en_GB\n"
 
 msgctxt "#30001"
-msgid "CSFD Rankings Lite"
-msgstr "CSFD Rankings Lite"
+msgid "ČSFD Rankings Lite"
+msgstr "ČSFD Rankings Lite"
 
 msgctxt "#30002"
 msgid "Movies"
@@ -29,20 +29,20 @@ msgid "No reviews."
 msgstr "No reviews."
 
 msgctxt "#30007"
-msgid "CSFD Reviews (%d)"
-msgstr "CSFD Reviews (%d)"
+msgid "ČSFD Reviews (%d)"
+msgstr "ČSFD Reviews (%d)"
 
 msgctxt "#30008"
-msgid "Load CSFD reviews"
-msgstr "Load CSFD reviews"
+msgid "Load ČSFD reviews"
+msgstr "Load ČSFD reviews"
 
 msgctxt "#30009"
 msgid "Reviews: %s (%d)"
 msgstr "Reviews: %s (%d)"
 
 msgctxt "#30010"
-msgid "Next -> (%d remaining)"
-msgstr "Next -> (%d remaining)"
+msgid "Next → (%d remaining)"
+msgstr "Next → (%d remaining)"
 
 msgctxt "#30011"
 msgid "Year from"

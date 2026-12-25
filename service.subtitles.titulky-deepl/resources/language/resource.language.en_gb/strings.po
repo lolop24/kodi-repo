@@ -1,0 +1,102 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: service.subtitles.titulky-deepl\n"
+"Language: en_GB\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "#32000"
+msgid "General"
+msgstr "General"
+
+msgctxt "#32001"
+msgid "Configure DeepL access and how subtitle sources are detected before translation."
+msgstr "Configure DeepL access and how subtitle sources are detected before translation."
+
+msgctxt "#32002"
+msgid "Translation"
+msgstr "Translation"
+
+msgctxt "#32003"
+msgid "DeepL API key"
+msgstr "DeepL API key"
+
+msgctxt "#32004"
+msgid "Enter your personal DeepL API authentication key."
+msgstr "Enter your personal DeepL API authentication key."
+
+msgctxt "#32005"
+msgid "DeepL API base URL"
+msgstr "DeepL API base URL"
+
+msgctxt "#32006"
+msgid "Use https://api-free.deepl.com for Free or https://api.deepl.com for Pro."
+msgstr "Use https://api-free.deepl.com for Free or https://api.deepl.com for Pro."
+
+msgctxt "#32007"
+msgid "Preferred source language"
+msgstr "Preferred source language"
+
+msgctxt "#32008"
+msgid "Use Auto for filename/text heuristics, or force Czech/Slovak translation."
+msgstr "Use Auto for filename/text heuristics, or force Czech/Slovak translation."
+
+msgctxt "#32010"
+msgid "Auto"
+msgstr "Auto"
+
+msgctxt "#32011"
+msgid "Czech"
+msgstr "Czech"
+
+msgctxt "#32012"
+msgid "Slovak"
+msgstr "Slovak"
+
+msgctxt "#32013"
+msgid "Check custom subtitle folder first"
+msgstr "Check custom subtitle folder first"
+
+msgctxt "#32014"
+msgid "When enabled, the add-on checks Kodi's configured subtitle folder before nearby files and temp subtitle fallbacks."
+msgstr "When enabled, the add-on checks Kodi's configured subtitle folder before nearby files and temp subtitle fallbacks."
+
+msgctxt "#32020"
+msgid "Choose subtitle file"
+msgstr "Choose subtitle file"
+
+msgctxt "#32021"
+msgid "Browse subtitle file and translate it to Ukrainian with DeepL"
+msgstr "Browse subtitle file and create bilingual Ukrainian subtitles with DeepL"
+
+msgctxt "#32022"
+msgid "Open add-on settings"
+msgstr "Open add-on settings"
+
+msgctxt "#32030"
+msgid "Could not translate subtitle file."
+msgstr "Could not translate subtitle file."
+
+msgctxt "#32031"
+msgid "No matching subtitle sources were found. Use Browse to pick a file manually."
+msgstr "No matching subtitle sources were found. Use Browse to pick a file manually."
+
+msgctxt "#32032"
+msgid "Settings updated. Run subtitle search again to refresh translated items."
+msgstr "Settings updated. Run subtitle search again to refresh bilingual translated items."
+
+msgctxt "#32033"
+msgid "Set your DeepL API key in the add-on settings before translating subtitles."
+msgstr "Set your DeepL API key in the add-on settings before translating subtitles."
+
+msgctxt "#32034"
+msgid "Create bilingual Ukrainian subtitles with DeepL"
+msgstr "Create bilingual Ukrainian subtitles with DeepL"
+
+msgctxt "#32035"
+msgid "Preparing bilingual subtitles with DeepL..."
+msgstr "Preparing bilingual subtitles with DeepL..."
+
+msgctxt "#32036"
+msgid "No subtitle lines were found in the file."
+msgstr "No subtitle lines were found in the file."

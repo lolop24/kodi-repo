@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="plugin.video.lolop.cs"
        name="Lolop CS"
-       version="1.0.0"
+       version="1.1.0"
        provider-name="lolop24">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
@@ -15,12 +15,22 @@
     <extension point="xbmc.service" library="service.py" />
     <extension point="xbmc.addon.metadata">
         <summary lang="en_gb">Combined Stream Cinema and CSFD rankings in one addon</summary>
-        <summary lang="sk">Kombinovany Stream Cinema a CSFD rebricek v jednom addone</summary>
-        <summary lang="cs">Kombinovany Stream Cinema a CSFD zebricek v jednom addonu</summary>
+        <summary lang="sk">Stream Cinema a ČSFD rebríčky v jednom doplnku</summary>
+        <summary lang="cs">Stream Cinema a ČSFD žebříčky v jednom doplňku</summary>
         <description lang="en_gb">All-in-one Lolop CS addon: Stream Cinema sources sorted by CSFD plus full CSFD rankings (movies, series, seasons) with year filter. Powers skin.lolop.cs without needing two separate addons.</description>
-        <description lang="sk">All-in-one Lolop CS addon: Stream Cinema zdroje zoradene podla CSFD plus plne CSFD rebricky (filmy, serialy, serie) s filtrom od roku. Pohana skin.lolop.cs bez potreby dvoch samostatnych addonov.</description>
-        <description lang="cs">All-in-one Lolop CS addon: Stream Cinema zdroje serazene podle CSFD plus plne CSFD zebricky (filmy, serialy, serie) s filtrem od roku. Pohani skin.lolop.cs bez potreby dvou samostatnych addonu.</description>
-        <news>v1.0.0 (2026-04-25)
+        <description lang="sk">Lolop CS spája zdroje zo Stream Cinema zoradené podľa ČSFD a úplné ČSFD rebríčky (filmy, seriály, série) s filtrom od roku. Skinu skin.lolop.cs tak stačí jeden doplnok namiesto dvoch.</description>
+        <description lang="cs">Lolop CS spojuje zdroje ze Stream Cinema seřazené podle ČSFD a úplné ČSFD žebříčky (filmy, seriály, série) s filtrem od roku. Skinu skin.lolop.cs tak stačí jeden doplněk místo dvou.</description>
+        <news>v1.1.0 (2026-12-25)
+ - Titles without markup and repeated year, separate country, languages, years and length; menu entries of Stream Cinema are not listed as titles
+ - Titles without a poster on CSFD use the Stream Cinema poster
+ - Country and genres are separate again ("USADrama") and the first genre is no longer lost
+ - A title seen in the rankings no longer loses its CSFD rating in the Stream Cinema lists
+ - A failed ranking page no longer replaces a good one
+ - An outage of CSFD no longer hides ratings and plots for hours or weeks: it is not saved as a result and is tried again soon
+ - The cache with film details no longer grows without limit, which slowed down the home rows
+ - The original title is no longer mistaken for a Czech alternative one when searching in Stream Cinema
+ - Slovak and Czech texts have diacritics
+v1.0.0 (2026-04-25)
  - Initial release combining plugin.video.kolop and plugin.video.csfd-rebricek into a single addon
  - Provides both CSFD-sorted Stream Cinema sources and full CSFD ranking browsing
  - Powers skin.lolop.cs so only one addon is required instead of two

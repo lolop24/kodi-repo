@@ -15,7 +15,7 @@ except ImportError:  # pragma: no cover
 
 
 class HelperUploadError(Exception):
-    pass
+    code = None  # HTTP status, if the helper answered with an error
 
 
 def _normalize_helper_url(helper_url):
@@ -50,7 +50,9 @@ def _request_helper_json(request, timeout):
                 "Helper authorization failed (401). Set the helper token in TitDeepL or Log Sender, "
                 "or enable LAN read/log access on the helper."
             )
-        raise HelperUploadError("Helper returned HTTP %s: %s" % (exc.code, details))
+        error = HelperUploadError("Helper returned HTTP %s: %s" % (exc.code, details))
+        error.code = exc.code
+        raise error
     except URLError as exc:
         raise HelperUploadError("Could not reach helper: %s" % exc)
     except Exception as exc:

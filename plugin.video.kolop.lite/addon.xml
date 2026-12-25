@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="plugin.video.kolop.lite"
        name="Kolop Lite"
-       version="1.0.0"
+       version="1.1.0"
        provider-name="lolop24">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
@@ -15,12 +15,19 @@
     <extension point="xbmc.service" library="service.py" />
     <extension point="xbmc.addon.metadata">
         <summary lang="en_gb">Lite Stream Cinema movies and series sorted by CSFD rating</summary>
-        <summary lang="sk">Odlahcena verzia Stream Cinema filmov a serialov zoradenych podla CSFD</summary>
-        <summary lang="cs">Odlehcena verze Stream Cinema filmu a serialu serazenych podle CSFD</summary>
+        <summary lang="sk">Odľahčená verzia Kolopu: filmy a seriály zo Stream Cinema zoradené podľa ČSFD</summary>
+        <summary lang="cs">Odlehčená verze Kolopu: filmy a seriály ze Stream Cinema seřazené podle ČSFD</summary>
         <description lang="en_gb">A lighter Kolop variant focused on faster Kodi startup. It keeps CSFD-sorted movie and series rows, trims the home payload, and prewarms only the most important widgets.</description>
-        <description lang="sk">Odlahcena verzia Kolopu zamerana na rychlejsi start Kodi. Zachovava CSFD zoradenie pre filmy a serialy, zmensuje home payload a prewarmuje iba najdolezitejsie widgety.</description>
-        <description lang="cs">Odlehcena verze Kolopu zamerena na rychlejsi start Kodi. Zachovava CSFD razeni pro filmy a serialy, zmensuje home payload a prewarmuje jen nejdulezitejsi widgety.</description>
-        <news>v1.0.0 (2026-04-08)
+        <description lang="sk">Odľahčená verzia Kolopu zameraná na rýchlejší štart Kodi. Zachováva zoradenie filmov a seriálov podľa ČSFD, načítava menej položiek a vopred pripravuje iba najdôležitejšie riadky.</description>
+        <description lang="cs">Odlehčená verze Kolopu zaměřená na rychlejší start Kodi. Zachovává řazení filmů a seriálů podle ČSFD, načítá méně položek a předem připravuje jen nejdůležitější řádky.</description>
+        <news>v1.1.0 (2026-12-25)
+ - Titles without markup and repeated year, separate country, languages, years and length; menu entries of Stream Cinema are not listed as titles
+ - Titles without a poster on CSFD use the Stream Cinema poster
+ - An outage of CSFD no longer hides ratings and plots for hours or weeks: it is not saved as a result and is tried again soon
+ - The cache with film details no longer grows without limit, which slowed down the home rows
+ - The original title is no longer mistaken for a Czech alternative one when searching in Stream Cinema
+ - Slovak and Czech texts have diacritics
+v1.0.0 (2026-04-08)
  - Added a startup-focused Lite variant with a lower default item limit and smaller prewarm set
  - Kept CSFD-sorted movie and series widgets while trimming the default home workload
  - Limited background warmup to the most important rows for faster cold starts

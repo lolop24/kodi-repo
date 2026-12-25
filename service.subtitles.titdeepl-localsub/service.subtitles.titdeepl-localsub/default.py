@@ -8,12 +8,13 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 import uuid
 import zipfile
 
 from urllib import request as urlrequest
 from urllib.error import HTTPError
-from urllib.parse import parse_qsl, quote, unquote, urlencode, urlparse
+from urllib.parse import parse_qsl, quote, urlencode, urlparse
 
 import xbmc
 import xbmcaddon
@@ -21,9 +22,10 @@ import xbmcgui
 import xbmcplugin
 import xbmcvfs
 
-from resources.lib.deepl import DeepLError, DeepLTranslator
+from resources.lib.deepl import DeepLCancelled, DeepLError, DeepLTranslator
 from resources.lib.generator import (
     SUPPORTED_EXTENSIONS,
+    EmptySubtitleError,
     generate_translated_subtitle,
     guess_language_from_name,
     merge_two_subtitles_to_dual_ass,
@@ -82,6 +84,7 @@ _SOURCE_LANG_MAP = {"0": "auto", "1": "cs", "2": "sk"}
 _RESOLVED_IMDB_CACHE = {}
 _EMBEDDED_SOURCE_LANGS = ("sk", "cs")
 _LOGSENDER_ADDON_ID = "service.lolop-logsender"
+PARTIAL_SUFFIX = ".part"
 _LANGUAGE_ALIASES = {
     "ces": "cs",
     "cze": "cs",
@@ -98,6 +101,10 @@ _LANGUAGE_LABELS = {
     "sk": "Slovak",
     "uk": "Ukrainian",
 }
+
+
+class ExtractionCancelled(Exception):
+    pass
 
 
 def log(message, level=xbmc.LOGINFO):
@@ -216,7 +223,7 @@ def cleanup_workdir(max_age_seconds=48 * 60 * 60):
             continue
 
 
-def get_translator():
+def get_translator(is_cancelled=None):
     api_key = get_setting("deepl_api_key").strip()
     base_url = get_setting("deepl_api_base_url", "").strip()
     if not api_key:
@@ -226,7 +233,7 @@ def get_translator():
             base_url = "https://api-free.deepl.com"
         else:
             base_url = "https://api.deepl.com"
-    return DeepLTranslator(auth_key=api_key, base_url=base_url)
+    return DeepLTranslator(auth_key=api_key, base_url=base_url, is_cancelled=is_cancelled)
 
 
 def params():
@@ -678,6 +685,13 @@ def embedded_dual_cache_path(video_path, source_stream, ukrainian_stream):
     return os.path.join(__workdir__, name)
 
 
+def remove_file(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
 def count_subtitle_cues(path):
     try:
         with open(path, "r", encoding="utf-8", errors="ignore") as handle:
@@ -686,11 +700,15 @@ def count_subtitle_cues(path):
         return 0
 
 
-def extract_embedded_subtitle(video_path, stream):
+def extract_embedded_subtitle(video_path, stream, progress=None):
     ensure_workdir()
-    output_path = embedded_subtitle_cache_path(video_path, stream)
-    if os.path.isfile(output_path) and os.path.getsize(output_path) > 0:
-        return output_path
+    final_path = embedded_subtitle_cache_path(video_path, stream)
+    if os.path.isfile(final_path) and os.path.getsize(final_path) > 0:
+        return final_path
+
+    # ffmpeg writes under another name: only a complete file may be reused next time.
+    output_path = final_path[: -len(".srt")] + PARTIAL_SUFFIX + ".srt"
+    remove_file(output_path)
 
     cmd = [
         ffmpeg_tool(),
@@ -708,24 +726,38 @@ def extract_embedded_subtitle(video_path, stream):
         output_path,
     ]
     try:
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
     except FileNotFoundError:
         raise RuntimeError("ffmpeg was not found. Set ffmpeg path in add-on settings.")
+    monitor = xbmc.Monitor()
+    while True:
+        try:
+            _, stderr = proc.communicate(timeout=0.5)
+            break
+        except subprocess.TimeoutExpired:
+            if monitor.abortRequested() or (progress is not None and progress.iscanceled()):
+                proc.kill()
+                proc.communicate()
+                remove_file(output_path)
+                raise ExtractionCancelled("Extraction was cancelled.")
 
     if not os.path.isfile(output_path) or os.path.getsize(output_path) == 0:
-        raise RuntimeError("ffmpeg did not create subtitle file: %s" % sanitize_process_text(proc.stderr, video_path))
+        raise RuntimeError("ffmpeg did not create subtitle file: %s" % sanitize_process_text(stderr, video_path))
 
     cues = count_subtitle_cues(output_path)
     if cues == 0:
+        remove_file(output_path)
         raise RuntimeError("Extracted embedded subtitle file has no readable subtitle cues.")
 
     if proc.returncode != 0:
         log(
             "ffmpeg returned %s while extracting embedded subtitle, keeping non-empty output: %s"
-            % (proc.returncode, sanitize_process_text(proc.stderr, video_path)),
+            % (proc.returncode, sanitize_process_text(stderr, video_path)),
             xbmc.LOGWARNING,
         )
-    return output_path
+        return output_path
+    os.replace(output_path, final_path)
+    return final_path
 
 
 def get_external_addon_setting(addon_id, setting_id):
@@ -1323,14 +1355,14 @@ def queue_progressive_embedded_dual(source_language, ukrainian_language="uk", pr
     return None
 
 
-def generate_or_load_embedded_single(language_code):
+def generate_or_load_embedded_single(language_code, progress=None):
     video_path = current_video_path_for_extraction()
     streams = probe_embedded_subtitle_streams(video_path)
     stream = select_embedded_stream(streams, language_code)
-    return extract_embedded_subtitle(video_path, stream)
+    return extract_embedded_subtitle(video_path, stream, progress)
 
 
-def generate_or_load_embedded_dual(source_language, ukrainian_language="uk"):
+def generate_or_load_embedded_dual(source_language, ukrainian_language="uk", progress=None):
     video_path = current_video_path_for_extraction()
     streams = probe_embedded_subtitle_streams(video_path)
     source_stream = select_embedded_stream(streams, source_language)
@@ -1339,8 +1371,10 @@ def generate_or_load_embedded_dual(source_language, ukrainian_language="uk"):
     if os.path.isfile(dual_path) and os.path.getsize(dual_path) > 0:
         return dual_path
 
-    source_path = extract_embedded_subtitle(video_path, source_stream)
-    ukrainian_path = extract_embedded_subtitle(video_path, ukrainian_stream)
+    source_path = extract_embedded_subtitle(video_path, source_stream, progress)
+    ukrainian_path = extract_embedded_subtitle(video_path, ukrainian_stream, progress)
+    if source_path.endswith(PARTIAL_SUFFIX + ".srt") or ukrainian_path.endswith(PARTIAL_SUFFIX + ".srt"):
+        dual_path = dual_path[: -len(".ass")] + PARTIAL_SUFFIX + ".ass"
     return merge_two_subtitles_to_dual_ass(source_path, ukrainian_path, dual_path)
 
 
@@ -1350,7 +1384,7 @@ def file_mtime(path):
         return os.path.getmtime(translated)
     except Exception:
         try:
-            return os.path.getmtime(path)
+            return xbmcvfs.Stat(path).st_mtime()  # smb://, nfs:// and other Kodi paths
         except Exception:
             return 0
 
@@ -1567,7 +1601,7 @@ def source_cache_path(source_path, source_language, output_name_hint=None):
     return os.path.join(__workdir__, target_name)
 
 
-def generate_or_load_translated_subtitle(source_path):
+def generate_or_load_translated_subtitle(source_path, is_cancelled=None):
     ensure_workdir()
     cleanup_workdir()
 
@@ -1576,7 +1610,7 @@ def generate_or_load_translated_subtitle(source_path):
     if os.path.exists(output_path):
         return output_path
 
-    translator = get_translator()
+    translator = get_translator(is_cancelled)
     _, source_name = split_kodi_path(source_path)
     local_source = local_copy(source_path)
     info = generate_translated_subtitle(
@@ -1596,6 +1630,14 @@ def check_and_maybe_download_os(source_path):
     imdb_id = video_info.get("imdb", "")
     title = video_info.get("title", "")
     year = video_info.get("year", "")
+    season = clean_episode_number(video_info.get("season", ""))
+    episode = clean_episode_number(video_info.get("episode", ""))
+    if is_episode_video(video_info):
+        title = video_info.get("tvshow_title", "")
+        year = ""  # year of the show or of the episode, Kodi does not say which
+        if not season or not episode:
+            log("OS check: episode without season/episode number, skipping check")
+            return None
 
     if not imdb_id and not title:
         log("OS check: no video info, skipping check")
@@ -1604,7 +1646,9 @@ def check_and_maybe_download_os(source_path):
     log("OS check: imdb=%s title=%s year=%s" % (imdb_id, title, year))
 
     try:
-        found = check_ukrainian_subtitles(imdb_id=imdb_id, title=title, year=year)
+        found = check_ukrainian_subtitles(
+            imdb_id=imdb_id, title=title, year=year, season=season, episode=episode
+        )
     except Exception as exc:
         log("OS check failed: %s" % exc, xbmc.LOGWARNING)
         return None
@@ -1711,6 +1755,9 @@ def ensure_video_imdb(video_info, fallback_path=""):
     imdb_id = str(video_info.get("imdb", "") or "").replace("tt", "").strip()
     if imdb_id.isdigit():
         video_info["imdb"] = imdb_id
+        return video_info
+    if is_episode_video(video_info):
+        # The search below knows only movies: an episode called "Pilot" would get the id of a film "Pilot".
         return video_info
 
     release_name = build_release_name(
@@ -1878,6 +1925,9 @@ def upload_dual_subtitle_to_helper(ass_path, source_path="", source_language="")
             % (response.get("subtitle_filename", os.path.basename(ass_path)), context["lookup_details"])
         )
     except HelperUploadError as exc:
+        if exc.code == 404:
+            log("Dualsub helper cache save skipped: this helper version has no dualsub cache")
+            return
         message = helper_cache_message("Dualsub helper cache save failed", context["lookup_details"], str(exc))
         log(message, xbmc.LOGWARNING)
         __dialog__.notification(__scriptname__, message, xbmcgui.NOTIFICATION_WARNING, 5000)
@@ -1911,6 +1961,9 @@ def cached_dualsub_source_items():
             episode=context["episode"],
         )
     except HelperUploadError as exc:
+        if exc.code == 404:
+            log("Saved dualsub lookup skipped: this helper version has no dualsub cache")
+            return []
         message = helper_cache_message("Saved dualsub lookup failed", context["lookup_details"], str(exc))
         log(message, xbmc.LOGWARNING)
         __dialog__.notification(__scriptname__, message, xbmcgui.NOTIFICATION_WARNING, 5000)
@@ -2177,6 +2230,12 @@ def search():
     add_action_item("Open settings", "settings", "Settings")
 
 
+def translation_error_text(exc):
+    if isinstance(exc, EmptySubtitleError):
+        return __addon__.getLocalizedString(32034)
+    return str(exc)
+
+
 def browse_and_generate():
     mask = ".zip|" + "|".join(SUPPORTED_EXTENSIONS)
     default_path = translatePath("special://subtitles")
@@ -2214,7 +2273,7 @@ def browse_and_generate():
         info["source_path"] = source
         return info
     except Exception as exc:
-        __dialog__.ok(__scriptname__, "%s\n%s" % (__addon__.getLocalizedString(32030), exc))
+        __dialog__.ok(__scriptname__, "%s\n%s" % (__addon__.getLocalizedString(32030), translation_error_text(exc)))
         return None
 
 
@@ -2252,9 +2311,12 @@ def handle_action():
         progress = xbmcgui.DialogProgress()
         progress.create(__scriptname__, "Extracting embedded %s subtitles..." % language_label(language_code))
         try:
-            path = generate_or_load_embedded_single(language_code)
+            path = generate_or_load_embedded_single(language_code, progress)
             progress.close()
             download(path)
+        except ExtractionCancelled:
+            progress.close()
+            log("User cancelled the extraction")
         except Exception as exc:
             progress.close()
             message = "Could not extract embedded subtitle track.\nLanguage: %s\nReason: %s" % (
@@ -2275,9 +2337,12 @@ def handle_action():
             % language_label(source_language),
         )
         try:
-            path = generate_or_load_embedded_dual(source_language, ukrainian_language)
+            path = generate_or_load_embedded_dual(source_language, ukrainian_language, progress)
             progress.close()
             download(path)
+        except ExtractionCancelled:
+            progress.close()
+            log("User cancelled the extraction")
         except Exception as exc:
             progress.close()
             message = "Could not build embedded dual subtitles.\nSource: %s\nReason: %s" % (
@@ -2321,7 +2386,7 @@ def handle_action():
         return
 
     if action == "download":
-        source_path = unquote(params().get("source", ""))
+        source_path = params().get("source", "")
         if not source_path:
             return
 
@@ -2354,11 +2419,14 @@ def handle_action():
         progress = xbmcgui.DialogProgress()
         progress.create(__scriptname__, __addon__.getLocalizedString(32035))
         try:
-            translated_path = generate_or_load_translated_subtitle(source_path)
+            translated_path = generate_or_load_translated_subtitle(source_path, progress.iscanceled)
             progress.close()
             upload_dual_subtitle_to_helper(translated_path, source_path=source_path)
             try_upload_to_opensubtitles(translated_path)
             download(translated_path)
+        except DeepLCancelled:
+            progress.close()
+            log("User cancelled the translation")
         except DeepLError as exc:
             progress.close()
             __dialog__.ok(__scriptname__, str(exc))
@@ -2367,7 +2435,7 @@ def handle_action():
             __dialog__.ok(
                 __scriptname__,
                 "%s\nSource: %s\nReason: %s"
-                % (__addon__.getLocalizedString(32030), os.path.basename(source_path), exc),
+                % (__addon__.getLocalizedString(32030), os.path.basename(source_path), translation_error_text(exc)),
             )
         return
 
@@ -2382,5 +2450,11 @@ def handle_action():
     log("Unknown action: %s" % action, xbmc.LOGWARNING)
 
 
-handle_action()
-end_directory()
+try:
+    handle_action()
+except Exception as exc:
+    log("Action failed: %s\n%s" % (exc, traceback.format_exc()), xbmc.LOGERROR)
+    __dialog__.notification(__scriptname__, str(exc) or exc.__class__.__name__, xbmcgui.NOTIFICATION_ERROR, 5000)
+finally:
+    # Kodi's subtitle dialog waits for this, also after an error.
+    end_directory()

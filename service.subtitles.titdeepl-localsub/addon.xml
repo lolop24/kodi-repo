@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="service.subtitles.titdeepl-localsub"
        name="TitDeepL LocalSub"
-       version="0.1.22"
+       version="0.1.23"
        provider-name="Codex">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
@@ -22,7 +22,19 @@
   <extension point="xbmc.addon.metadata">
     <summary lang="en_gb">Translate CZ/SK subtitles and queue remote OpenSubtitles upload</summary>
     <description lang="en_gb">Finds nearby subtitle files, reuses cached Ukrainian translations from a remote helper when available, otherwise translates them with the DeepL API, produces bilingual ASS subtitles, and can queue the Ukrainian upload on a remote helper such as LibreELEC on Raspberry Pi.</description>
-    <news>v0.1.22
+    <news>v0.1.23 (2026-12-25)
+ - Files in windows-1250 are no longer mistaken for UTF-16, which gave an empty or unreadable result
+ - Cancel really stops the translation, a busy DeepL server is asked again instead of losing the whole translation
+ - WebVTT times without hours are read correctly, &lt;i&gt; and &lt;font&gt; are no longer shown as text
+ - The language is recognised by whole words, so names like "Princess" or "Slow Horses" do not decide it
+ - A half-written file is never offered as a finished translation, a file without subtitles gives a clear message
+ - File names with "%20" and subtitles on network drives work
+ - An unexpected error no longer leaves the subtitle dialog waiting
+ - New icon
+ - Cancel also stops the extraction of embedded subtitles and an unfinished extraction is not used again
+ - An episode is no longer mistaken for a film with the same title
+ - The service ends its connections when Kodi exits, starts the media relay also when the network comes up later and ignores late answers for an older job
+v0.1.22
 - Reuse helper URL/token from Lolop Log Sender when TitDeepL settings are empty
 - Show the helper token setting in the basic settings level for Xbox/Kodi
 - Explain 401 authorization errors more clearly</news>

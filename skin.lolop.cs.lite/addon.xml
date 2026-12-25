@@ -1,20 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<addon id="skin.lolop.cs.lite" version="1.0.0" name="Lolop CS Skin Lite" provider-name="lolop24">
+<addon id="skin.lolop.cs.lite" version="1.1.0" name="Lolop CS Skin Lite" provider-name="lolop24">
 	<requires>
 		<import addon="xbmc.gui" version="5.17.0"/>
-		<import addon="plugin.video.lolop.cs.lite" version="1.0.0"/>
+		<import addon="plugin.video.lolop.cs.lite" version="1.1.0"/>
 	</requires>
 	<extension point="xbmc.gui.skin" debugging="false">
 		<res width="1920" height="1080" aspect="16:9" default="true" folder="xml" />
 	</extension>
 	<extension point="xbmc.addon.metadata">
 		<summary lang="en_GB">Single-addon lite Kolop skin with CSFD rankings built in</summary>
-		<summary lang="sk">Odlahceny skin Kolop ktoremu staci jeden addon</summary>
-		<summary lang="cs_CZ">Odlehceny skin Kolop kteremu staci jeden addon</summary>
+		<summary lang="sk">Odľahčený skin Kolop, ktorému stačí jeden doplnok</summary>
+		<summary lang="cs_CZ">Odlehčený skin Kolop, kterému stačí jeden doplněk</summary>
 		<description lang="en_GB">A lite Kodi skin for Lolop CS that bundles trimmed Stream Cinema sources and CSFD rankings into one required addon (plugin.video.lolop.cs.lite). Smaller home rows, faster startup, no need to install separate Kolop and CSFD addons.</description>
-		<description lang="sk">Odlahceny Kodi skin pre Lolop CS ktory spaja zostriatne Stream Cinema zdroje a CSFD rebricky do jedineho povinneho addonu (plugin.video.lolop.cs.lite). Mensie home riadky, rychlejsi start, netreba samostatne instalovat Kolop a CSFD addony.</description>
-		<description lang="cs_CZ">Odlehceny Kodi skin pro Lolop CS ktery spojuje zkracene Stream Cinema zdroje a CSFD zebricky do jedineho povinneho addonu (plugin.video.lolop.cs.lite). Mensi home radky, rychlejsi start, netreba samostatne instalovat Kolop a CSFD addony.</description>
-		<news>v1.0.0 (2026-04-25)
+		<description lang="sk">Odľahčený Kodi skin pre Lolop CS, ktorý spája skrátené zdroje zo Stream Cinema a ČSFD rebríčky do jedného povinného doplnku (plugin.video.lolop.cs.lite). Má menšie riadky na domovskej obrazovke, rýchlejšie štartuje a netreba samostatne inštalovať doplnky Kolop a ČSFD.</description>
+		<description lang="cs_CZ">Odlehčený Kodi skin pro Lolop CS, který spojuje zkrácené zdroje ze Stream Cinema a ČSFD žebříčky do jednoho povinného doplňku (plugin.video.lolop.cs.lite). Má menší řádky na domovské obrazovce, rychleji startuje a není třeba samostatně instalovat doplňky Kolop a ČSFD.</description>
+		<news>v1.1.0 (2026-12-25)
+ - One info panel for all home rows with a clean title, coloured rating, length, genre, country, languages and the full plot; the menu no longer shows through it
+ - Ratings use the CSFD colours and sit in the corner of the poster
+ - Slovak and Czech texts have diacritics and skin settings without any effect are gone
+v1.0.0 (2026-04-25)
  - Initial release based on skin.kolop.lite
  - Switched all widget URLs to the new combined plugin.video.lolop.cs.lite addon
  - Removed dependency on separate plugin.video.kolop.lite and plugin.video.csfd-rebricek.lite

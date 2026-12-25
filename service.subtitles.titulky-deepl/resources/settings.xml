@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="32000">
+    <setting id="deepl_api_key" type="text" option="hidden" label="32003" default=""/>
+    <setting id="deepl_api_base_url" type="text" label="32005" default=""/>
+    <setting id="source_language" type="select" label="32007" values="Auto|Czech|Slovak" default="Auto"/>
+    <setting id="offer_current_cache_first" type="bool" label="32013" default="true"/>
+  </category>
+</settings>

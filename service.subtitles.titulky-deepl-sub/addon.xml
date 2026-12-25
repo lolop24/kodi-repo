@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="service.subtitles.titulky-deepl-sub"
        name="Titulky DeepL Sub"
-       version="0.3.0"
+       version="0.3.1"
        provider-name="Codex">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
@@ -18,6 +18,20 @@
   <extension point="xbmc.addon.metadata">
     <summary lang="en_gb">Translate CZ/SK subtitles to Ukrainian with DeepL and upload to OpenSubtitles</summary>
     <description lang="en_gb">Finds nearby subtitle files, translates them to Ukrainian using DeepL API, produces bilingual ASS subtitles (original top + Ukrainian bottom), and optionally uploads the Ukrainian translation to OpenSubtitles.org via browser automation.</description>
+    <news>v0.3.1 (2026-12-25)
+ - Files in windows-1250 are no longer mistaken for UTF-16, which gave an empty or unreadable result
+ - Cancel really stops the translation, a busy DeepL server is asked again instead of losing the whole translation
+ - WebVTT times without hours are read correctly, &lt;i&gt; and &lt;font&gt; are no longer shown as text
+ - The language is recognised by whole words, so names like "Princess" or "Slow Horses" do not decide it
+ - A half-written file is never offered as a finished translation, a file without subtitles gives a clear message
+ - File names with "%20" and subtitles on network drives work
+ - An unexpected error no longer leaves the subtitle dialog waiting
+ - New icon
+ - The setting for the preferred source language works
+ - Existing Ukrainian subtitles are searched by the real IMDb id, episodes by show, season and episode
+ - A failed upload is reported as failed and the finished translation is still shown
+ - Without an IMDb id the upload form is not sent automatically
+    </news>
     <platform>all</platform>
     <license>MIT</license>
     <assets>
